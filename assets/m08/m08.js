@@ -3104,7 +3104,7 @@ body[data-layout="left"] #v158.m08-on .q8-radio{border-left:0;border-right:4px s
           }
           if (S.qte && c === 'Space') { resolveQTE(true); return; }
           if (c === 'Space') S.dodgeQ = 0.2;
-          if (c === 'KeyP') M.paused = !M.paused;
+          if (c === 'KeyP' || c === 'Escape') M.paused = !M.paused;
           if (c === 'Digit1') issueOrder('cover');
           if (c === 'Digit2') issueOrder('sweep');
           if (c === 'Digit3') issueOrder('focus');
