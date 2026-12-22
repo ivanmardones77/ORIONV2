@@ -982,7 +982,7 @@ btn.addEventListener('click',function(e){e.stopPropagation();go();});L.addEventL
    <tr><td>MÓVIL</td><td>Dos pulgares: la palanca de vuelo aparece donde apoyas el pulgar izquierdo y la de mira donde apoyas el derecho. Deflectar la mira dispara hacia la retícula (ajuste Disparo al apuntar); mantener su centro o FUEGO carga el disparo. Doble toque en vuelo = dash, vuelo a fondo = boost, soltar = freno. MISIL, EMP/SABLE y ALIADO en arco alrededor de la mira; sin pedales. En espacio no hay botones de ciudad; en ciudad TRANSFORMAR/SABLE aparecen y en la avenida TRANSFORMAR alterna mecha/tanque, DASH salta y G embiste.</td></tr>
    <tr><td>TECLADO</td><td>WASD/flechas: pilotar y apuntar · ESPACIO/J: fuego/carga · K/X: misil · T: transformar (caza/híbrido/mecha/tanque en avenida) · G: sable/parry o embestida tanque · SHIFT: impulso · CTRL/B: freno/escudo · Q/E: tonel/dash/salto · F: EMP · L: dash/salto · P/ESC: pausa · R: reiniciar. Cinemáticas: toque/ESPACIO avanza, ESC salta.</td></tr>
    <tr><td>RATÓN</td><td>Mover/arrastrar: mira y vuelo · Clic mantenido: fuego/carga · Clic derecho o K: misil.</td></tr>
-   <tr><td>MANDO</td><td>Stick izq.: vuelo · Stick der.: mira · A/RT: fuego/carga · B: misil · En espacio X/Y: tonel · En ciudad X: sable, Y: transformar · LB: EMP · RB: dash · LT: freno/escudo · Start: pausa. Vibración opcional.</td></tr>
+   <tr><td>MANDO</td><td>Stick izq.: vuelo · Stick der.: mira · A/RT: fuego/carga · B: misil · En espacio X/Y: tonel · En ciudad X: sable, Y: transformar · LB: EMP · RB: dash · LT: freno/escudo · Start: pausa. Menús: stick o cruceta, A elige y B vuelve. Flota (06): el stick mueve el cursor y A marca. A pie (04): A acción, B/RT correr. Moto (04C): A/RT acelera, LT frena, X puño, B patada, RB nitro. En la 08, cruceta: órdenes al escuadrón. Vibración opcional.</td></tr>
    <tr><td>LECTURA</td><td>Disparos enemigos: trazadoras naranjas gruesas con anillo. Francotirador: línea roja de aviso antes del tiro. Mecha escudo: bloquea cañón frontal; usa sable, misiles, EMP o carga. Cápsulas con cruz roja: rescate. Cápsulas de potencia con etiqueta.</td></tr>
   </table>
   <div class="v71BtnRow"><button class="v71Btn primary" id="v71HelpClose">ENTENDIDO</button></div>
@@ -22970,7 +22970,10 @@ window.ORION_M08_ENABLED = true;
     const rows=[['Rango',rank],['Torretas',st.turrets],['Derribos',st.kills],['Casco',st.hull+' %'],['Puntos',st.score],['Tiempo',Math.floor(st.time/60)+':'+String(st.time%60).padStart(2,'0')]];
     if(medals.length&&typeof V179_MEDALS!=='undefined')rows.push(['Medallas',medals.map(id=>V179_MEDALS[id].icon+' '+V179_MEDALS[id].name).join(' · ')]);
     if(typeof v119Result==='function')try{v119Result({win:true,title:'Misión 08 · Tres luces',practice:false,salvage:reward,gain,combo:0,rows});}catch(_){}
-    if(!V119_TEST&&typeof v126Victory==='function')setTimeout(()=>v126Victory(false),first?350:150);
+    /* la primera vez, el epílogo llega al cerrar el resultado; después se ve desde el Diario */
+    const res=document.getElementById('v119Result');
+    if(!V119_TEST&&first&&res){const f=ev=>{const b=ev.target.closest('button');if(!b)return;res.removeEventListener('click',f);if(b.dataset.a==='ok')v180Epilogo(()=>v126Victory(false));};res.addEventListener('click',f);}
+    else if(!V119_TEST)setTimeout(()=>v126Victory(false),150);
    }else{
     q.failures++;v91Save();v91OpenHub('bridge');
    }
@@ -22986,8 +22989,8 @@ window.ORION_M08_ENABLED = true;
    {who:'mara',text:line1},
    {who:'mara',text:line2},
    {who:'helena',text:'Habéis llegado demasiado lejos. Ninguna de vuestras tres luces saldrá de mi flota.'}],
-   [{id:'go',label:'▶ Despegar · Misión 08',sub:'Tres luces · Escuadrón y órdenes (1/2/3)'},{id:'qa',label:'Asalto directo (QA)',sub:'Solo cubiertas, sin alterar campaña'},{id:'no',label:'Volver al puente'}],
-   c=>{v91CloseDialogue();if(c==='go')launchM08(false);else if(c==='qa')launchM08(true);});
+   [{id:'go',label:'▶ Despegar · Misión 08',sub:'Tres luces · Escuadrón y órdenes (1/2/3)'},{id:'no',label:'Volver al puente'}],
+   c=>{v91CloseDialogue();if(c==='go')launchM08(false);});
   return true;
  };
  window.v180M08Launch=launchM08;
@@ -23321,6 +23324,89 @@ function v166Lock05Sub(r){return !v162Done(r)?'Completa La base enemiga':'Comple
   const sd=g.mapping==='standard';let gx=dz(g.axes[0]||0)+(sd&&bt(g,15)?1:0)-(sd&&bt(g,14)?1:0);
   if(edge(g,1,'b1'))v121Missile();if(edge(g,3,'b3')||edge(g,5,'b5'))v121Ram();if(edge(g,9,'b9'))v121Pause();
   return{x:gx?clamp(gx,-1,1):o.x,up:o.up||bt(g,0)||bt(g,12)||(g.axes[1]||0)<-.6,fire:o.fire||bt(g,2)||bt(g,7)};};}})();
+/* ===== V180P: mando en todo el juego =====
+   01, 05 y el tanque ya leían el mando; 02, 03 y 04B solo mover y disparar. Aquí: menús y puente (foco + A), y las misiones que solo entendían teclado
+   (03B, 04, 04C, 06B, 07, 08 y las escenas rápidas) reciben las mismas teclas. En la 06 el stick mueve un cursor.
+   shortcut: en los módulos el stick va en 8 direcciones, pasar a analógico si se nota brusco. */
+(function(){
+ const MENU='#ldr,#orionFin,#v126Win,#v126Entry,.v119Layer,.v71Panel,#v178Map,#overlay,#v91Hub,#v120modal,#v121modal,#v122modal,#v129 .md,.q7-pausa,.q7-ld,.q8-pausa,.q8-ld,.q9-pausa,.q9-ld,.q9-dec,.m08-retry,#v151 .pausa';
+ const FOC='button:not(:disabled),input:not(:disabled),select:not(:disabled),[role=button]';
+ const on=s=>{const e=document.querySelector(s);return !!e&&!e.hidden&&e.getClientRects().length>0;};
+ /* botón del mando -> teclas de cada misión (0 A,1 B,2 X,3 Y,4 LB,5 RB,6 LT,7 RT,9 Start) */
+ const T={
+  v157:{0:['KeyJ'],7:['KeyJ'],1:['KeyX'],2:['Space'],5:['Space'],4:['ShiftLeft'],6:['ShiftLeft'],9:['Escape']},
+  v158:{0:['KeyJ'],7:['KeyJ'],1:['KeyX'],2:['Space'],5:['Space'],9:['Escape']},
+  m08:{0:['KeyJ'],7:['KeyJ'],1:['KeyX'],2:['Space'],5:['Space'],9:['Escape'],14:['Digit1'],12:['Digit2'],15:['Digit3']},
+  m08q:{0:['Space'],1:['KeyX'],7:['KeyJ'],9:['Escape']},
+  escena:{0:['Space'],1:['Escape'],9:['Escape']},
+  v162:{0:['KeyE'],2:['KeyE'],1:['ShiftLeft'],5:['ShiftLeft'],7:['ShiftLeft'],9:['Escape']},
+  v151:{0:['Space'],2:['Space'],5:['Space'],1:['KeyX'],7:['KeyX'],9:['Escape']},
+  horiz:{1:['KeyK'],2:['KeyG'],3:['KeyT'],4:['KeyF'],5:['KeyL'],9:['Escape']}, /* 02, 03 y 04B: mover y disparar ya lo leen ellas */
+  v153:{1:['Escape'],9:['Escape']},
+  v145:{0:['Enter','ArrowUp'],7:['ArrowUp'],6:['ArrowDown'],2:['KeyJ'],1:['KeyK'],5:['ShiftLeft'],3:['ShiftLeft'],9:['Escape']}};
+ let ctx='',held=new Set(),eat=new Set(),prev=[],rep=0,mira=0,foco=null,sala='',cur=null;
+ const css=document.createElement('style');css.textContent='html body .orPadF.orPadF{outline:4px solid #8dffd8!important;outline-offset:-4px!important;filter:brightness(1.25)!important}#orPadC{position:fixed;z-index:99998;width:34px;height:34px;margin:-17px 0 0 -17px;border:3px solid #8dffd8;border-radius:50%;box-shadow:0 0 0 2px #04070f,inset 0 0 0 2px #04070f;pointer-events:none}#orPadC:after{content:"";position:absolute;inset:11px;border-radius:50%;background:#8dffd8}';document.head.appendChild(css);
+ function donde(){
+  if(on('#v145Root'))return 'v145';
+  if(on('#v153'))return 'v153';
+  const m=menu();if(m)return 'menu';
+  if(on('#v157'))return 'v157';
+  if(on('#v158')){if(on('.m08-cut'))return 'escena';if(on('.m08-qte'))return 'm08q';return document.getElementById('v158').classList.contains('m08-on')?'m08':'v158';}
+  if(on('#v162'))return 'v162';if(on('#v151'))return 'v151';if(on('#v129'))return 'v129';
+  return mode==='play'&&isCityActive()&&s.city.horiz?'horiz':'';}
+ const toca=b=>{const r=b.getBoundingClientRect();if(r.width<4||r.height<4)return false;const e=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !!e&&(e===b||b.contains(e)||e.contains(b)&&!!b.closest('label'));};
+ function menu(){for(const e of document.querySelectorAll(MENU))if(!e.hidden&&e.getClientRects().length){for(const b of e.querySelectorAll(FOC))if(toca(b))return e;}return null;}
+ function tecla(c,d){let w=window;const f=document.querySelector('#v145Root iframe');if(ctx==='v145'&&f&&f.contentWindow)w=f.contentWindow;
+  try{w.document.body.dispatchEvent(new w.KeyboardEvent(d?'keydown':'keyup',{code:c,key:c,bubbles:true,cancelable:true}));}catch(e){}}
+ function suelta(){for(const c of held)tecla(c,false);held.clear();}
+ function pon(set){for(const c of held)if(!set.has(c)){held.delete(c);tecla(c,false);}for(const c of set)if(!held.has(c)){held.add(c);tecla(c,true);}}
+ function pulsa(el,x,y){const o={bubbles:true,cancelable:true,composed:true,clientX:x,clientY:y,button:0,buttons:1,pointerId:991,pointerType:'mouse',isPrimary:true};
+  el.dispatchEvent(new PointerEvent('pointerdown',o));el.dispatchEvent(new PointerEvent('pointerup',Object.assign({},o,{buttons:0})));
+  if(el.isConnected){const b=el.closest(FOC);/* detail:1, como un clic de ratón: la 06 ignora así el segundo aviso */(b||el).dispatchEvent(new MouseEvent('click',Object.assign({},o,{detail:1})));}}
+ function marca(b){if(foco&&foco!==b)foco.classList.remove('orPadF');foco=b;if(b){b.classList.add('orPadF');try{b.focus({preventScroll:true});}catch(e){}b.scrollIntoView({block:'nearest',inline:'nearest'});}}
+ function lista(m){return [...m.querySelectorAll(FOC)].filter(b=>b.getClientRects().length&&getComputedStyle(b).visibility!=='hidden');}
+ function mueve(m,dx,dy){const L=lista(m);if(!L.length)return;
+  if(!foco||!foco.isConnected||!L.includes(foco)){marca(L.find(b=>b.matches('.main,.primary')&&toca(b))||L.find(toca)||L[0]);return;}
+  if(dx&&foco.matches('input[type=range]')){foco[dx>0?'stepUp':'stepDown']();for(const t of['input','change'])foco.dispatchEvent(new Event(t,{bubbles:true}));return;}
+  if(dx&&foco.matches('select')){foco.selectedIndex=Math.max(0,Math.min(foco.options.length-1,foco.selectedIndex+dx));foco.dispatchEvent(new Event('change',{bubbles:true}));return;}
+  const a=foco.getBoundingClientRect(),ax=a.x+a.width/2,ay=a.y+a.height/2;let best=null,bd=1e9;
+  for(const b of L){if(b===foco)continue;const r=b.getBoundingClientRect(),x=r.x+r.width/2-ax,y=r.y+r.height/2-ay,al=x*dx+y*dy;if(al<6)continue;
+   /* separación lateral entre bordes: un botón ancho debajo cuenta como alineado */
+   const la=dx?Math.max(0,Math.max(r.top,a.top)-Math.min(r.bottom,a.bottom)):Math.max(0,Math.max(r.left,a.left)-Math.min(r.right,a.right));
+   const d=al+la*3+(dx?Math.abs(y):Math.abs(x))*.3;if(d<bd){bd=d;best=b;}}
+  if(best){marca(best);try{sound('blip');}catch(e){}}}
+ function atras(m){const b=m.matches('.q7-pausa,.q8-pausa,.q9-pausa,.pausa')?m.querySelector('button'):m.id==='overlay'?document.getElementById('resume'):null;
+  if(b&&b.getClientRects().length){const r=b.getBoundingClientRect();pulsa(b,r.x+9,r.y+9);}else if(m.id!=='ldr'){tecla('Escape',true);tecla('Escape',false);}}
+ function paso(t){requestAnimationFrame(paso);
+  const g=v119Pad();if(!g){if(held.size)suelta();if(cur)cur.hidden=true;prev=[];return;}
+  if(document.hidden)return;
+  const bt=g.buttons.map(b=>!!(b&&(b.pressed||b.value>.5))),z=v=>Math.abs(v||0)>.38?Math.sign(v):0,std=g.mapping==='standard';
+  let ax=z(g.axes[0]),ay=z(g.axes[1]);
+  const algo=bt.some(Boolean)||ax||ay;
+  if(!algo&&!held.size&&!prev.some(Boolean)&&ctx!=='v129'&&t<mira)return; /* mando en reposo: la página solo se consulta 4 veces por segundo */
+  mira=t+250;
+  const c=donde();if(c!==ctx){suelta();if(cur)cur.hidden=true;bt.forEach((p,i)=>{if(p&&(c==='menu'||prev[i]))eat.add(i);}); /* lo pulsado al abrirse un menú no cuenta en él: Start abriría y cerraría la pausa */ctx=c;if(c!=='menu')marca(null);rep=ax||ay?t+300:0;}
+  for(const i of [...eat])if(!bt[i])eat.delete(i);
+  const baja=i=>bt[i]&&!prev[i]&&!eat.has(i),vale=i=>bt[i]&&!eat.has(i);
+  if(std&&c!=='m08'&&c!=='m08q'){if(bt[15])ax=1;if(bt[14])ax=-1;if(bt[13])ay=1;if(bt[12])ay=-1;}
+  if(c==='menu'){const m=menu();if(!foco||!foco.isConnected||!m.contains(foco)){marca(null);const L=lista(m);
+     /* el puente se redibuja entero: primero lo que hay que contestar, si no el botón en el que estabas */
+     const hub=m.id==='v91Hub'?L.find(b=>b.closest('.v91Dialogue,.v91Choices')&&toca(b))||L.find(b=>b.dataset.v91===sala&&toca(b))||L.find(b=>b.closest('.v91Actions')&&toca(b)):null;
+     marca(hub||L.find(b=>b.matches('.main,.primary')&&toca(b))||L.find(toca));}
+   if(ax||ay){if(t>rep){rep=t+(rep?170:380);ax?mueve(m,ax,0):mueve(m,0,ay);}}else rep=0;
+   if(baja(0)&&foco){sala=foco.dataset.v91||'';try{unlock();}catch(e){}const r=foco.getBoundingClientRect();pulsa(foco,r.x+r.width/2,r.y+r.height/2);}
+   else if(baja(1)||baja(9))atras(m);}
+  else if(c==='v129'){if(!cur){cur=document.createElement('div');cur.id='orPadC';document.body.appendChild(cur);cur.p=[innerWidth/2,innerHeight/2];}cur.hidden=false;
+   const dz=v=>Math.abs(v||0)>.18?v:0,k=innerWidth*.0085;let mx=dz(g.axes[0]),my=dz(g.axes[1]);if(std){mx+=(bt[15]?.6:0)-(bt[14]?.6:0);my+=(bt[13]?.6:0)-(bt[12]?.6:0);}
+   cur.p[0]=Math.max(4,Math.min(innerWidth-4,cur.p[0]+mx*k));cur.p[1]=Math.max(4,Math.min(innerHeight-4,cur.p[1]+my*k));cur.style.left=cur.p[0]+'px';cur.style.top=cur.p[1]+'px';
+   const el=document.elementFromPoint(cur.p[0],cur.p[1]);
+   if(baja(0)&&el)pulsa(el,cur.p[0],cur.p[1]);if(baja(1)&&V129.sel)V129.sel=null;if(baja(9))v129Pause();}
+  else if(T[c]){const s=new Set();for(const i in T[c])if(vale(+i))for(const q of T[c][i])s.add(q);
+   if(c!=='escena'&&c!=='horiz'){if(ax)s.add(ax>0?'ArrowRight':'ArrowLeft');if(ay&&(c!=='v145'))s.add(ay>0?'ArrowDown':'ArrowUp');}pon(s);}
+  /* en pausa estas misiones dejan de leer su propio mando */
+  else if(baja(9)||baja(0)){if(V122.active&&V122.run&&V122.run.paused)v122Pause();else if(V121.active&&V121.run&&V121.run.paused)v121Pause();else if(V120.active&&V120.run&&(bt[9]||V120.run.paused))v120Pause();}
+  prev=bt;}
+ requestAnimationFrame(paso);})();
 /* V172: diagnóstico de controles: añade ?diag=1 a la URL */
 (function(){if(!/[?&]diag=1/.test(location.search))return;const L=[];const push=t=>{L.unshift((performance.now()/1000).toFixed(1)+' '+t);L.length=Math.min(L.length,9);};
  const tg=e=>{const x=e.target;return x&&x.nodeType===1?(x.id||String(x.className||x.tagName).split(' ')[0]).slice(0,18):'?';};
@@ -23858,8 +23944,8 @@ function v131H(){const r=v91EnsureSave();if(!r.historia||typeof r.historia!=='ob
 function v131Scene(art,lines,title,done){let i=0;const e=v126Screen('v126Entry',art,'');const draw=()=>{const [w,t]=lines[i],last=i===lines.length-1;
   e.querySelector('.tx').innerHTML='<p class="n">'+v91Esc(title)+'</p><div class="ln"><img src="'+V91_ASSETS[w]+'" alt="" class="'+w+'"><div aria-live="polite"><b>'+v91Esc((V91_NAMES[w]||w).replace('Comandante ','').split(' ·')[0])+'</b><p>'+v91Esc(t)+'</p></div></div><div class="bt"><button type="button" class="main" data-a="next">'+(last?'Continuar':'Siguiente')+'</button>'+(last?'':'<button type="button" data-a="skip">Saltar</button>')+'</div>';
   if(!document.body.classList.contains('v73-touch'))e.querySelector('.main').focus({preventScroll:true});};
- e.setAttribute('role','dialog');e.setAttribute('aria-label',title);V126.esc=()=>{i=lines.length-1;end();};const end=()=>{V126.esc=null;e.onclick=null;done();};
- e.onclick=ev=>{const b=ev.target.closest&&ev.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='next'&&i<lines.length-1){i++;draw();sound('blip');}else end();};draw();sound('radio');return true;}
+ e.setAttribute('role','dialog');e.setAttribute('aria-label',title);V126.esc=()=>{i=lines.length-1;end(true);};const end=salta=>{V126.esc=null;e.onclick=null;done(salta);};
+ e.onclick=ev=>{const b=ev.target.closest&&ev.target.closest('[data-a]');if(!b)return;if(b.dataset.a==='next'&&i<lines.length-1){i++;draw();sound('blip');}else end(b.dataset.a==='skip');};draw();sound('radio');return true;}
 const v131Entry=v126Entry;
 v126Entry=function(key,args,go){const h=v131H(),pre=V131_PRE[key],m=V126_M[key];if(!pre||args[0]===true||h.visto[key])return v131Entry(key,args,go);
  return v131Scene(key,pre(),m.n+' · '+m.t,()=>{h.visto[key]=1;v91Save();v131Entry(key,args,go);});};
@@ -23918,6 +24004,40 @@ const v131Act=v91Action;v91Action=function(a){if(a==='diary')return v131Diary();
 const v131Hub=v91Render;
 v91Render=function(){v131Hub();const r=v91EnsureSave(),p=document.querySelector('#v91Hub[data-room=canteen] .v91RoomHead p');if(p&&!V119_TEST&&r.mission06?.completions>0)p.textContent+=r.mission06.lastChoice==='command'?' Los oficiales de la nave de mando brindan por ti.':' Los heridos de la nave médica te saludan al pasar.';};
 if(!V119_TEST){v131H();if(v119Page==='home')v119RenderMenu();}
+
+/* ===== V180F: epílogo y créditos =====
+   Tras ganar la 08 por primera vez (al pulsar Continuar en el resultado) y siempre desde el Diario. Solo texto sobre ilustraciones que ya se cargan. */
+V91_ASSETS.lince='assets/m08/lince.webp';V91_ASSETS.vela='assets/m08/vela.webp';V91_NAMES.lince='Lince';V91_NAMES.vela='Vela';
+function v180Escenas(){const r=v91EnsureSave(),sp=r.mission07?.fate==='spare',frio=v131H().mara==='acusar',m4=r.mission04?.lastChoice,m5=r.mission05?.lastChoice,m6=r.mission06?.lastChoice;
+ return[
+ ['victoria','Epílogo · Hangar',[['ilya','Dos motores fundidos, un ala menos y tres pilotos enteros. Firmo ese cambio.'],['lince','Ya te dije que con un motor también se vuelve.'],
+  ...(sp?[['kael','He aterrizado en una base de Helios y nadie me dispara. Tendré que acostumbrarme.'],['kant','No te acostumbres, Voss. Pero bienvenido.']]
+   :[['vela','La taquilla de al lado de Lince llevaba meses vacía. Ahora pone mi nombre.'],['kant','Hoy cenan los tres en la mesa de mando. Es una orden, y esta es legal.']])]],
+ ['m4','Epílogo · La Mesa Negra',[m4==='free'?['vera','He declarado nueve horas. En todas he dicho el nombre de Helena Bruma.']
+   :m4==='sabotage'?['sora','Sin su transmisor, el Coro dejó de recibir órdenes. Sus pilotos están despertando. A Vera Sanz la seguimos buscando.']
+   :['sora','Tu lista es la prueba que faltaba. La primera puerta que ha abierto es la de la celda de Vera Sanz.'],
+  m5==='intercept'?['nilo','El manifiesto del transporte que interceptaste ya está en manos del tribunal.']:['nilo','El convoy que escoltaste por la autopista está listo para volver a la Tierra.'],
+  ['sora','Helena Bruma se ha quedado sin flota y sin Mesa. Ya no queda sombra donde firmar.']]],
+ ['m6','Epílogo · La flota',[m6==='command'?['kant','La nave de mando sigue en pie, y yo con ella. Te debo algo más que una medalla.']:['ilya','La nave médica ha dado hoy sus últimas altas. Unos cuantos han pedido ver tu caza.'],
+  ['nilo','Control de memoria, Orion. ¿Cómo se llamaba tu primera nave?'],['orion','No me acuerdo. Pero me sé el nombre de todos los que están en este hangar.'],['nilo','Respuesta correcta.']]],
+ ['m1','Epílogo · Mara',frio?[['mara','Os he traído a casa a los tres. Era lo último que te debía.'],['orion','Mara. Me equivoqué contigo.'],['mara','Lo sé. Cuídate ahí fuera, Orion.']]
+   :[['mara','Solo veía resplandor. Contaba hasta tres y no me salía.'],['orion','Yo también contaba.'],['mara','La próxima vez no miro desde aquí. La próxima vez vuelo contigo.']]],
+ ['m2','Epílogo · El corredor',[['kant','El corredor hacia la Tierra está abierto. El primer convoy es civil.'],['orion','Verifica la firma, Nilo.'],['nilo','Verificada. Dos veces.'],['orion','Entonces a este lo acompaño yo.']]]];}
+function v180Epilogo(fin){const E=v180Escenas();let i=0;const sig=salta=>{if(salta===true||i>=E.length){v131Close();v180Creditos(fin);return;}const [a,t,l]=E[i++];v131Scene(a,l,t,sig);};sig();return true;}
+function v180Creditos(fin){const q=v131Ending(),sp=v91EnsureSave().mission07?.fate==='spare',e=document.getElementById('orionFin')||document.body.appendChild(Object.assign(document.createElement('section'),{id:'orionFin'}));
+ const G=[['Un juego de',['Iván Mardones']],['Producción',['KITTGAMES']],['Las tres luces',['Orion','Lince',sp?'Kael Voss':'Vela']],
+  ['Base Céfiro',['Mara Venn','Ilya Torres','Sora Delgado','Comandante Aurelio Kant','Nilo']],['También',['Vera Sanz','Helena Bruma',...(sp?[]:['Kael Voss'])]],
+  ['Hecho con',['Three.js','Magnific','Claude','Google AI Studio']]];
+ e.setAttribute('role','dialog');e.setAttribute('aria-label','Créditos');e.hidden=false;
+ e.innerHTML='<div class="ro"><p>Cosmic Saga</p><h2>ORION</h2>'+(q?'<h3>Final: '+q.n+'</h3>':'')+G.map(g=>'<h4>'+g[0]+'</h4>'+g[1].map(x=>'<b>'+v91Esc(x)+'</b>').join('')).join('')
+  +'<i>«Tres luces, Mara. Las tres.»</i><strong>Gracias por jugar</strong></div><button type="button" class="main">Continuar</button>';
+ let ya=false;const cierra=()=>{if(ya)return;ya=true;window.removeEventListener('keydown',tecla,true);e.hidden=true;if(fin)fin();};
+ const tecla=ev=>{if(ev.code==='Tab')return;ev.stopImmediatePropagation();ev.preventDefault();if(!ev.repeat&&['Escape','Enter','Space'].includes(ev.code))cierra();};
+ window.addEventListener('keydown',tecla,true);e.querySelector('button').onclick=cierra;e.querySelector('.ro').onanimationend=()=>e.classList.add('ya');e.classList.remove('ya');
+ if(!document.body.classList.contains('v73-touch'))e.querySelector('button').focus({preventScroll:true});return true;}
+/* el tema principal suena en los créditos */
+const v180Ctx=v83Context;v83Context=function(){const e=document.getElementById('orionFin');return e&&!e.hidden?'title':v180Ctx();};
+const v180Diary=v131Diary;v131Diary=function(){v180Diary();const w=document.querySelector('#v131Diary .v119Row');if(w&&v91EnsureSave().mission08?.completions>0){const b=document.createElement('button');b.type='button';b.textContent='Ver el epílogo';b.onclick=ev=>{ev.stopPropagation();document.getElementById('v131Diary').hidden=true;v180Epilogo();};w.appendChild(b);}return true;};
 
 /* ===== RENDIMIENTO =====
    Los fondos del espacio y de las misiones horizontales se preparan una vez (escalados a la
@@ -29741,4 +29861,12 @@ body.v177-crt::after {
 }
 html body.padOn #v71Toast{left:calc(26px + min(300px,46vw))!important;top:58px!important}
 </style>
+<style id="orionFinCss">#orionFin{position:fixed;inset:0;z-index:230;overflow:hidden;background:linear-gradient(90deg,rgba(5,8,19,.35),rgba(5,8,19,.93) 46%),url(assets/v126_art/img-15.webp) 0 20%/cover #050813;color:#f4ecdc;font-family:OrionUI,Arial,Helvetica,sans-serif}
+#orionFin[hidden]{display:none!important}#orionFin .ro{position:absolute;top:0;right:0;width:min(58%,640px);padding:0 clamp(18px,5vw,72px);box-sizing:border-box;text-align:center;animation:orionFin 34s linear both}
+@keyframes orionFin{from{transform:translateY(100vh)}to{transform:translateY(calc(50vh - 100% + 40px))}}
+#orionFin p{margin:0;font-size:18px;color:#ffd76a}#orionFin h2{margin:0 0 6px;font:italic 900 clamp(56px,9vw,120px)/.95 OrionDisplay,Impact,sans-serif;color:#fff3dc;text-shadow:3px 4px 0 #b3282d;letter-spacing:0}
+#orionFin h3{margin:0 0 26px;font-size:20px;color:#8dffd8}#orionFin h4{margin:44px 0 8px;font-size:15px;font-weight:600;color:#c3d3e8}#orionFin b{display:block;font-size:24px;line-height:1.4}
+#orionFin i{display:block;margin:80px 0 40px;font-size:21px;color:#ffd76a}#orionFin strong{display:block;font:italic 900 clamp(34px,5vw,60px)/1 OrionDisplay,Impact,sans-serif;color:#fff3dc}
+#orionFin button{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));min-height:48px;padding:12px 26px;font:800 17px OrionUI,Arial,sans-serif;color:#fff;background:#d8452f;border:0;border-radius:0;cursor:pointer}#orionFin button:focus-visible{outline:3px solid #8dffd8;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){#orionFin{overflow:auto}#orionFin .ro{animation:none;padding-top:40px;padding-bottom:90px}#orionFin button{position:fixed}}</style>
 </body></html>
