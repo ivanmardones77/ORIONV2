@@ -174,8 +174,6 @@
 #v158.m08-on .q8-radio b{color:var(--vc);font:italic 900 13px OrionDisplay,Impact,sans-serif;letter-spacing:.08em;margin-bottom:2px}
 #v158.m08-on .q8-radio.lost img{filter:grayscale(1) contrast(1.6) brightness(.55);opacity:.55}
 #v158.m08-on .q8-radio.lost span{color:#8fa0bd;letter-spacing:.2em}
-#v158.m08-on img[data-who="LINCE"],#v158.m08-on img[data-who="VELA"]{object-fit:contain;padding:3px;box-sizing:border-box}
-#v158.m08-on img[data-who="VELA"]{filter:hue-rotate(215deg) saturate(1.5) brightness(1.15)}
 body[data-layout="left"] #v158.m08-on .q8-radio{border-left:0;border-right:4px solid var(--vc)}
 #v158.m08-on .m08-cutin{position:absolute;left:0;right:0;top:24%;height:30%;z-index:7;pointer-events:none;background:#05070f center 34%/cover no-repeat;clip-path:polygon(0 12%,100% 0,100% 88%,0 100%);animation:m08in .16s ease-out}
 #v158.m08-on .q8-warn{top:15%}
@@ -324,7 +322,6 @@ body[data-layout="left"] #v158.m08-on .q8-radio{border-left:0;border-right:4px s
     return { spare, maraTrust, rightCall, rightShort, vera: !!(opt && opt.vera), m06: (opt && opt.m06) || null };
   }
 
-  // Retratos ya existentes en la interfaz. Lince y Vela no tienen retrato: usan su caza como insignia.
   const PORTRAITS = {
     MARA: 'assets/v91_assets/mara.webp',
     SORA: 'assets/v91_assets/sora.webp',
@@ -335,8 +332,8 @@ body[data-layout="left"] #v158.m08-on .q8-radio{border-left:0;border-right:4px s
     KAEL: 'assets/v71_assets/ace-portrait.webp',
     ORION: 'assets/v70_assets/pilot.webp',
     VERA: 'assets/m08/vera.webp',
-    LINCE: 'assets/v70_assets/ally70.webp',
-    VELA: 'assets/v70_assets/ally70.webp'
+    LINCE: 'assets/m08/lince.webp',
+    VELA: 'assets/m08/vela.webp'
   };
   const VOICE_COL = {
     MARA: '#ff8a66', SORA: '#9db8ff', NILO: '#6fe0ff', ILYA: '#ffa24a', KANT: '#e0c98c', HELENA: '#ff4a6a',
