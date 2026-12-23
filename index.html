@@ -22758,7 +22758,7 @@ function v119RenderMenu(){const host=document.getElementById('v119Menu');if(!hos
  if(v119Page==='home')body='<div class="v119Logo"><span>Cosmic Saga</span><h1>ORION</h1></div>'
   +'<nav><button type="button" class="go" data-a="story"><strong>'+(done||r.mission.choice?'Continuar historia':'Empezar historia')+'</strong><small>'+(n?'Misión '+n.n+' · '+n.title:'Las '+tot+' misiones completadas')+'</small></button>'
   +'<button type="button" data-p="sel"><strong>Misiones</strong><small>'+done+' de '+tot+' completadas · práctica libre</small></button>'
-  +'<button type="button" data-p="arc"><strong>Arcade</strong><small>Campaña clásica, supervivencia y retos</small></button>'
+  +'<button type="button" data-p="arc"><strong>Arcade</strong><small>Supervivencia y retos</small></button>'
   +'<button type="button" data-a="pilot"'+(p.points?' class="note"':'')+'><strong>Piloto · Nivel '+p.level+'</strong><small>'+(p.points?p.points+(p.points===1?' punto':' puntos')+' de talento por asignar':'Talentos y vínculos')+'</small></button></nav>'
   +'<footer><button type="button" data-o="v71OpenHangar">Hangar</button><button type="button" data-o="v71OpenSettings">Ajustes</button><button type="button" data-o="v71OpenHelp">Controles</button><button type="button" data-o="v73CineGallery">Cinemáticas</button><span>'+v71Save.salvage+' salvage · V167</span></footer>';
  else if(v119Page==='sel')body=back+'<h2>Misiones</h2><p class="lead">Practica cualquiera sin mover la campaña. La historia avanza desde la base Céfiro.</p><div class="v119Grid">'
@@ -24035,11 +24035,16 @@ function v180Creditos(fin){const q=v131Ending(),sp=v91EnsureSave().mission07?.fa
   ['Hecho con',['Three.js','Magnific','Claude','Google AI Studio']]];
  e.setAttribute('role','dialog');e.setAttribute('aria-label','Créditos');e.hidden=false;
  e.innerHTML='<div class="ro"><p>Cosmic Saga</p><h2>ORION</h2>'+(q?'<h3>Final: '+q.n+'</h3>':'')+G.map(g=>'<h4>'+g[0]+'</h4>'+g[1].map(x=>'<b>'+v91Esc(x)+'</b>').join('')).join('')
-  +'<i>«Tres luces, Mara. Las tres.»</i><strong>Gracias por jugar</strong></div><button type="button" class="main">Continuar</button>';
- let ya=false;const cierra=()=>{if(ya)return;ya=true;window.removeEventListener('keydown',tecla,true);e.hidden=true;if(fin)fin();};
- const tecla=ev=>{if(ev.code==='Tab')return;ev.stopImmediatePropagation();ev.preventDefault();if(!ev.repeat&&['Escape','Enter','Space'].includes(ev.code))cierra();};
+  +'<i>«Tres luces, Mara. Las tres.»</i><strong>Gracias por jugar</strong></div><div class="fi"><button type="button" class="main">Continuar</button><button type="button" class="eco">Seguir en Ecos</button></div>';
+ const eco=e.querySelector('.eco');eco.onclick=v182Ecos;let ya=false;const cierra=()=>{if(ya)return;ya=true;window.removeEventListener('keydown',tecla,true);e.hidden=true;if(fin)fin();};
+ const tecla=ev=>{if(ev.code==='Tab')return;ev.stopImmediatePropagation();ev.preventDefault();if(!ev.repeat&&['Escape','Enter','Space'].includes(ev.code)){if(ev.code!=='Escape'&&document.activeElement===eco)v182Ecos();else cierra();}};
  window.addEventListener('keydown',tecla,true);e.querySelector('button').onclick=cierra;e.querySelector('.ro').onanimationend=()=>e.classList.add('ya');e.classList.remove('ya');
  if(!document.body.classList.contains('v73-touch'))e.querySelector('button').focus({preventScroll:true});return true;}
+/* DLC «Ecos»: vive en su propio repositorio, en el mismo dominio, y lee esta partida. Se guarda antes de salir porque v71Persist espera 120 ms */
+function v182Ecos(){try{localStorage.setItem(V71_SAVE_KEY,JSON.stringify(v71Save));}catch(_){}location.href='https://ivanmardones77.github.io/ORION-ECOS/';}
+const v182Menu=v119RenderMenu;
+v119RenderMenu=function(){v182Menu();const n=v119Page==='home'&&document.querySelector('#v119Menu nav');if(!n)return;const b=document.createElement('button');b.type='button';b.className='eco';b.innerHTML='<strong>DLC · Ecos</strong><small>'+(v91EnsureSave().mission08?.completions>0?'Te llaman con tu voz':'Después del final')+'</small>';b.onclick=ev=>{ev.stopPropagation();v182Ecos();};n.appendChild(b);};
+if(!V119_TEST&&v119Page==='home')v119RenderMenu();
 /* el tema principal suena en los créditos */
 const v180Ctx=v83Context;v83Context=function(){const e=document.getElementById('orionFin');return e&&!e.hidden?'title':v180Ctx();};
 const v180Diary=v131Diary;v131Diary=function(){v180Diary();const w=document.querySelector('#v131Diary .v119Row');if(w&&v91EnsureSave().mission08?.completions>0){const b=document.createElement('button');b.type='button';b.textContent='Ver el epílogo';b.onclick=ev=>{ev.stopPropagation();document.getElementById('v131Diary').hidden=true;v180Epilogo();};w.appendChild(b);}return true;};
@@ -27942,7 +27947,7 @@ body[data-quality="medium"] *,body[data-quality="low"] *{backdrop-filter:none!im
 #v119Menu nav .go{background:#e0552f!important;border-left-color:#ffd76a!important;padding:17px 18px}
 #v119Menu nav .go strong{font-size:23px;color:#fff}#v119Menu nav .go small{color:#ffe6d4}
 #v119Menu nav .go:hover{background:#f0683f!important}
-#v119Menu nav .note{border-left-color:#8dffb0!important}#v119Menu nav .note small{color:#8dffb0}
+#v119Menu nav .eco{filter:hue-rotate(48deg) saturate(1.25)}#v119Menu nav .note{border-left-color:#8dffb0!important}#v119Menu nav .note small{color:#8dffb0}
 #v119Menu footer{display:flex;flex-wrap:wrap;gap:4px 18px;align-items:center;margin-top:20px;font-size:13px;color:#b9cbe0}
 #v119Menu footer button,#v119Menu .back{background:none!important;border:0!important;color:#dfe9f7!important;font-size:15px!important;font-weight:700;min-height:44px;padding:8px 0!important}
 #v119Menu footer button:hover,#v119Menu .back:hover{color:#ffd76a!important}
@@ -27964,7 +27969,7 @@ body[data-quality="medium"] *,body[data-quality="low"] *{backdrop-filter:none!im
 @media(max-width:720px) and (orientation:portrait){#v119Menu{background:linear-gradient(0deg,rgba(5,8,19,.97) 34%,rgba(5,8,19,.2) 72%,rgba(5,8,19,.5)),var(--key) 46% 0/auto 74% no-repeat #050813}
  .v119Grid article{flex-direction:row}.v119Grid i{width:104px;height:auto;flex:none}.v119Logo h1{font-size:25vw}#v119Menu footer span{margin-left:0;width:100%}}
 @media(orientation:landscape) and (max-height:520px){#v119Menu .in{padding-top:14px;padding-bottom:10px}.v119Logo{padding-bottom:8px}.v119Logo h1{font-size:62px}.v119Logo span{font-size:13px}
- #v119Menu nav{grid-template-columns:1fr 1fr;width:min(620px,100%);gap:7px}#v119Menu nav button,#v119Menu nav .go{padding:8px 14px;min-height:50px}#v119Menu nav .go strong{font-size:18px}#v119Menu nav strong{font-size:16px}#v119Menu footer{margin-top:6px}}
+ #v119Menu nav{grid-template-columns:repeat(6,1fr);width:min(700px,100%);gap:7px}#v119Menu nav button{grid-column:span 2}#v119Menu nav button:nth-child(-n+2){grid-column:span 3}#v119Menu nav button,#v119Menu nav .go{padding:8px 14px;min-height:50px}#v119Menu nav .go strong{font-size:18px}#v119Menu nav strong{font-size:16px}#v119Menu footer{margin-top:6px}}
 /* tarjetas */
 .v119Layer{position:fixed;inset:0;z-index:215;display:grid;place-items:center;padding:14px;overflow:auto;color:#f4ecdc;font-family:OrionUI,Arial,Helvetica,sans-serif}
 .v119Layer[hidden]{display:none!important}.v119Layer.dim{background:rgba(4,7,17,.8)}
@@ -29872,6 +29877,6 @@ html body.padOn #v71Toast{left:calc(26px + min(300px,46vw))!important;top:58px!i
 #orionFin p{margin:0;font-size:18px;color:#ffd76a}#orionFin h2{margin:0 0 6px;font:italic 900 clamp(56px,9vw,120px)/.95 OrionDisplay,Impact,sans-serif;color:#fff3dc;text-shadow:3px 4px 0 #b3282d;letter-spacing:0}
 #orionFin h3{margin:0 0 26px;font-size:20px;color:#8dffd8}#orionFin h4{margin:44px 0 8px;font-size:15px;font-weight:600;color:#c3d3e8}#orionFin b{display:block;font-size:24px;line-height:1.4}
 #orionFin i{display:block;margin:80px 0 40px;font-size:21px;color:#ffd76a}#orionFin strong{display:block;font:italic 900 clamp(34px,5vw,60px)/1 OrionDisplay,Impact,sans-serif;color:#fff3dc}
-#orionFin button{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));min-height:48px;padding:12px 26px;font:800 17px OrionUI,Arial,sans-serif;color:#fff;background:#d8452f;border:0;border-radius:0;cursor:pointer}#orionFin button:focus-visible{outline:3px solid #8dffd8;outline-offset:3px}
-@media(prefers-reduced-motion:reduce){#orionFin{overflow:auto}#orionFin .ro{animation:none;padding-top:40px;padding-bottom:90px}#orionFin button{position:fixed}}</style>
+#orionFin .fi{position:absolute;left:max(24px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));display:flex;flex-wrap:wrap;gap:10px;max-width:42%}#orionFin button.eco{background:#5a37b8}#orionFin button{min-height:48px;padding:12px 26px;font:800 17px OrionUI,Arial,sans-serif;color:#fff;background:#d8452f;border:0;border-radius:0;cursor:pointer}#orionFin button:focus-visible{outline:3px solid #8dffd8;outline-offset:3px}
+@media(prefers-reduced-motion:reduce){#orionFin{overflow:auto}#orionFin .ro{animation:none;padding-top:40px;padding-bottom:90px}#orionFin .fi{position:fixed}}</style>
 </body></html>
