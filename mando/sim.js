@@ -19,22 +19,23 @@ export const TIPOS = {
   fragata: { n: 'Fragata', f: 'o', c: 220, t: 9, vida: 330, v: 95, alc: 260, d: 20, cad: .7, r: 38, vis: 440, gana: 'caza', p: 'Antiaérea. Gana al caza' },
   crucero: { n: 'Crucero', f: 'o', c: 450, t: 15, vida: 850, v: 55, alc: 380, d: 62, cad: 1.7, r: 62, vis: 460, gana: 'fragata', p: 'Lento y duro. Gana a la fragata' },
   hospital: { n: 'Nave médica', f: 'o', c: 200, t: 9, vida: 260, v: 100, alc: 240, cura: 20, r: 38, vis: 380, p: 'Repara naves cercanas' },
-  as: { n: 'ORION', f: 'o', c: 600, t: 20, vida: 700, v: 190, alc: 240, d: 30, cad: .35, r: 30, vis: 560, unico: true, p: 'Tu nave. Solo una' },
+  as: { n: 'ORION', f: 'o', c: 600, t: 20, vida: 700, v: 190, alc: 240, d: 30, cad: .35, r: 30, vis: 560, unico: true, p: 'Tu heroína' },
   dron: { n: 'Dron', f: 't', c: 80, t: 4, vida: 90, v: 160, alc: 170, d: 8, cad: .45, r: 22, vis: 500, gana: 'artilleria', p: 'Explora. Gana a la artillería' },
   tanque: { n: 'Tanque', f: 't', c: 200, t: 8, vida: 380, v: 80, alc: 230, d: 26, cad: .9, r: 32, vis: 400, gana: 'dron', p: 'Aguanta. Gana al dron' },
   artilleria: { n: 'Artillería', f: 't', c: 320, t: 12, vida: 190, v: 55, alc: 520, d: 60, cad: 2.4, r: 34, vis: 380, gana: 'tanque', area: 80, p: 'Lejos y en área. Gana al tanque' },
   reparador: { n: 'Reparador', f: 't', c: 180, t: 8, vida: 220, v: 90, alc: 200, cura: 18, r: 32, vis: 360, p: 'Repara vehículos cercanos' },
   mecha: { n: 'Mecha', f: 't', c: 600, t: 20, vida: 1100, v: 95, alc: 250, d: 48, cad: .7, r: 36, vis: 460, unico: true, p: 'ORION a pie. Solo uno' },
   torre: { n: 'Torre', c: 300, vida: 600, v: 0, alc: 370, d: 34, cad: .8, r: 42, vis: 460, p: 'Junto a tu base o a un punto tuyo' },
-  capital: { n: 'Estación Céfiro', f: 'o', vida: 5200, v: 0, alc: 420, d: 45, cad: .9, r: 130, vis: 620 },
+  capital: { n: 'Estación Céfiro', f: 'o', vida: 7500, v: 0, alc: 420, d: 45, cad: .9, r: 130, vis: 620 },
   base: { n: 'Base', f: 't', vida: 4200, v: 0, alc: 400, d: 40, cad: .9, r: 120, vis: 620 },
 };
 export const PODERES = {
   escaner: { n: 'Escáner', c: 20, r: 620, espera: 10, p: 'Ve a través de la niebla 12 s' },
   suministro: { n: 'Suministros', c: 30, r: 260, espera: 12, p: 'Repara la mitad de la vida' },
-  pem: { n: 'PEM', c: 40, r: 280, espera: 20, p: 'Apaga al enemigo 7 s' },
+  pem: { n: 'PEM', c: 40, r: 280, espera: 20, p: 'Apaga al enemigo 7 s. Con el misil encima, combo' },
   misil: { n: 'Misil orbital', c: 60, r: 210, espera: 30, silo: true, p: 'Cae en 4 s y da a todos. Pide tener el silo' },
 };
+export const CARGA = { espera: 22, vuelve: 45, largo: 900, d: 240 }, ASALTO = 75, LARGA = 900; // ORION: segundos entre cargas y hasta volver si cae · segundos de último asalto
 export const SITIOS = {
   o: { casas: [[360, 1000], [2840, 1000]], puntos: [[1250, 380, 'radar'], [1600, 1000, 'silo'], [1950, 1620, 'astillero']], rocas: [[800, 520, 90], [1180, 940, 80], [900, 1500, 110], [1580, 620, 70], [1500, 1700, 80]] },
   t: { casas: [[380, 1600], [2820, 400]], puntos: [[820, 640, 'taller'], [1600, 1000, 'reactor'], [2380, 1360, 'radar']], rocas: [[900, 1180, 100], [1230, 760, 85], [1300, 1500, 110], [420, 1020, 80], [1700, 420, 90], [1360, 1130, 60]] },
@@ -48,19 +49,19 @@ export const viva = (m, b, k) => m.u.find(u => u.b === b && u.k === k);
 export const puntosDe = (m, b, f) => m.p.filter(p => p.b === b && (!f || p.f === f)).length;
 export const tiene = (m, b, rol, f) => m.p.some(p => p.b === b && p.rol === rol && (!f || p.f === f));
 export const precio = (m, b, k) => Math.round(TIPOS[k].c * (TIPOS[k].f && tiene(m, b, FABRICA[TIPOS[k].f]) ? REBAJA : 1));
-export const ingreso = (m, b) => (7 + 4 * puntosDe(m, b)) * (b ? [.95, 1.35, 1.65][m.dif] : 1);
+export const ingreso = (m, b) => (7 + 4 * puntosDe(m, b)) * (b ? [1.25, 1.7, 2.1][m.dif] : 1);
 export const tropa = (m, b, f) => m.u.filter(u => u.b === b && u.f === f && TIPOS[u.k].v).length;
 
 const menor = (m, b, f) => { const n = [0, 0]; for (const u of m.u) if (u.b === b && u.f === f && TIPOS[u.k].v) n[u.e]++; return n[1] < n[0] ? 1 : 0; }; // la escuadra con menos gente
 
 function nace(m, b, k, f, x, y, e = 0) {
-  const u = { id: m.id++, k, b, f, x, y, a: b ? Math.PI : 0, vida: TIPOS[k].vida, rec: 0, pem: 0, e, ve: false, dx: null, dy: 0, blanco: 0, huye: false, anda: false, ord: '', hx: 0, hy: 0, lim: 0, esp: 0 }; // ord: '' la lleva la IA · 'atacar' hasta limpiar la zona · 'defender' hasta nueva orden
+  const u = { id: m.id++, k, b, f, x, y, a: b ? Math.PI : 0, vida: TIPOS[k].vida, rec: 0, pem: 0, e, ve: false, dx: null, dy: 0, blanco: 0, huye: false, anda: false, ord: '', hx: 0, hy: 0, lim: 0, esp: 0, marca: 0, carga: null, golpe: -9, tiro: -9 }; // ord: '' la lleva la IA · 'atacar' hasta limpiar la zona · 'defender' hasta nueva orden
   m.u.push(u); return u;
 }
 
 export function crea({ dif = 1, semilla = 1 } = {}) {
   const m = { t: 0, n: 0, s: semilla | 0, dif: entre(dif | 0, 0, 2), id: 1, u: [], balas: [], misiles: [], ojos: [], sucesos: [], radio: [], fin: null,
-    cred: [500, 500], ener: [40, 20], cola: [{ o: [], t: [] }, { o: [], t: [] }], espera: [{}, {}], ia: [{ quiere: {} }, { quiere: {}, poder: 70 }], auto: true, alarma: -99,
+    cred: [500, 500], ener: [40, 20], cola: [{ o: [], t: [] }, { o: [], t: [] }], espera: [{}, {}], ia: [{ quiere: {} }, { quiere: {}, poder: 70 }], auto: true, alarma: -99, asalto: null, marca: null, vuelve: 0,
     p: FRENTES.flatMap(f => SITIOS[f].puntos.map(([x, y, rol]) => ({ f, x, y, rol, cap: 0, b: -1 }))) };
   for (const b of [0, 1]) {
     const s = b ? -1 : 1;
@@ -70,7 +71,7 @@ export function crea({ dif = 1, semilla = 1 } = {}) {
       (f === 'o' ? ['caza', 'caza', 'fragata', 'fragata', 'caza', 'caza'] : ['dron', 'dron', 'tanque', 'tanque', 'tanque', 'tanque']).forEach((k, i) => nace(m, b, k, f, x + 230 * s, y + (i * 74 - 90) * s, i % 2));
     }
   }
-  mira(m); return m;
+  nace(m, 0, 'as', 'o', SITIOS.o.casas[0][0] + 330, SITIOS.o.casas[0][1]); mira(m); return m;
 }
 
 const habla = (m, q, txt, tono = '', golpe) => m.radio.push({ q, txt, tono, golpe }); // golpe: a cuántos ha dado; el móvil vibra según eso
@@ -81,7 +82,7 @@ const lista = us => { const c = {}; for (const u of us) { const n = !u.b ? TIPOS
 const plazo = (m, u) => m.t + Math.hypot(u.dx - u.x, u.dy - u.y) / TIPOS[u.k].v * 1.5 + 4; // si el destino cae dentro de una torre o una roca no se llega nunca: se da por buena la marcha
 function manda(m, us, x, y, ord, huye = false) {
   const c = Math.ceil(Math.sqrt(us.length)), h = 74;
-  us.forEach((u, i) => { u.dx = u.hx = entre(x + (i % c - (c - 1) / 2) * h, 40, ANCHO - 40); u.dy = u.hy = entre(y + ((i / c | 0) - (Math.ceil(us.length / c) - 1) / 2) * h, 40, ALTO - 40); u.ord = ord; u.huye = huye; u.esp = 0; u.lim = plazo(m, u); });
+  us.forEach((u, i) => { u.dx = u.hx = entre(x + (i % c - (c - 1) / 2) * h, 40, ANCHO - 40); u.dy = u.hy = entre(y + ((i / c | 0) - (Math.ceil(us.length / c) - 1) / 2) * h, 40, ALTO - 40); u.ord = ord; u.huye = huye; u.esp = u.marca = 0; u.lim = plazo(m, u); });
 }
 
 /* ---------- órdenes ----------
@@ -102,7 +103,7 @@ export function orden(m, b, o) {
       const us = mias(); if (!us.length) return 'Elige una escuadra';
       for (const f of FRENTES) { const [cx, cy] = SITIOS[f].casas[b]; manda(m, us.filter(u => u.f === f), cx + (b ? -230 : 230), cy, 'defender', true); } contesta(m, b, us, 'replegar'); return '';
     }
-    case 'libre': { const us = mias(); for (const u of us) { u.ord = ''; if (!u.esp) u.huye = false; } contesta(m, b, us, 'libre'); return ''; }
+    case 'libre': { const us = mias(); for (const u of us) { u.ord = ''; u.marca = 0; if (!u.esp) u.huye = false; } contesta(m, b, us, 'libre'); return ''; }
     case 'esquivar': { // todas las que estén bajo un misil rival salen por el camino más corto y luego vuelven a lo suyo
       let n = 0;
       for (const z of m.misiles) if (z.b !== b) for (const u of m.u) {
@@ -111,9 +112,21 @@ export function orden(m, b, o) {
       }
       return n ? '' : 'Nadie en peligro';
     }
+    case 'marcar': { // las dos escuadras de ese frente van a por un enemigo concreto y lo siguen
+      const v = !b && m.u.find(u => u.id === o.id && u.b !== b); if (!v || !v.ve) return 'Ese enemigo no está a la vista';
+      if (blindada(m, v)) return 'Su base tiene escudo: derriba antes la nave capital';
+      const us = m.u.filter(u => u.b === b && u.f === v.f && TIPOS[u.k].v && !u.esp && !u.carga); if (!us.length) return 'No queda nadie en ese frente';
+      suelta(m); manda(m, us, v.x, v.y, 'atacar'); for (const u of us) u.marca = v.id; m.marca = { id: v.id, f: v.f, x: v.x, y: v.y, t: m.t }; habla(m, 'Escuadras', `Objetivo: ${lista([v])}. Vamos todos.`, 'orden'); return '';
+    }
+    case 'carga': { // ORION atraviesa las líneas: intocable mientras dura
+      const u = viva(m, b, 'as'); if (!sitio || o.f !== 'o') return 'ORION carga en órbita. Toca ese mapa'; if (!u) return 'ORION no está en combate'; if (u.pem > 0) return 'ORION está apagada'; if ((m.espera[b].carga || 0) > m.t) return 'ORION recarga';
+      const a = Math.atan2(y - u.y, x - u.x), l = entre(Math.hypot(x - u.x, y - u.y), 300, CARGA.largo); m.espera[b].carga = m.t + CARGA.espera; u.a = a; u.esp = 0; u.huye = false; u.dx = null;
+      u.carga = { x: entre(u.x + Math.cos(a) * l, 40, ANCHO - 40), y: entre(u.y + Math.sin(a) * l, 40, ALTO - 40), dados: [], caen: [] }; m.sucesos.push({ k: 'carga', f: 'o', x: u.x, y: u.y, x2: u.carga.x, y2: u.carga.y, b }); return '';
+    }
     case 'auto': { m.auto = !!o.si; return ''; }
     case 'producir': {
       const T = hay(TIPOS, o.k) && TIPOS[o.k]; if (!T || !T.f || !T.v) return 'Eso no se fabrica';
+      if (!b && o.k === 'as') return 'ORION vuelve sola';
       const q = m.cola[b][T.f];
       if (!viva(m, b, T.f === 'o' ? 'capital' : 'base')) return 'Sin Céfiro no hay más naves';
       if (T.unico && (viva(m, b, o.k) || q.some(i => i.k === o.k))) return 'Solo puede haber uno';
@@ -142,7 +155,7 @@ export function orden(m, b, o) {
       m.ener[b] -= P.c; m.espera[b][o.k] = m.t + P.espera;
       const cerca = u => u.f === o.f && Math.hypot(u.x - x, u.y - y) < P.r + TIPOS[u.k].r * .5;
       const dados = m.u.filter(u => cerca(u) && (o.k === 'suministro' ? u.b === b && TIPOS[u.k].v && u.vida < TIPOS[u.k].vida : u.b !== b && (o.k === 'pem' || !u.ve))).length;
-      if (!b && o.k !== 'misil') habla(m, 'nilo', { escaner: dados ? `Escáner: ${dados} al descubierto.` : 'Escáner: nada nuevo.', pem: dados ? `PEM: ${dados} apagados. ¡Ahora!` : 'PEM al vacío.', suministro: dados ? `Suministros: ${dados} reparadas.` : 'Suministros: nadie los necesitaba.' }[o.k], dados ? 'bien' : '', dados);
+      if (!b && o.k !== 'misil') habla(m, 'nilo', { escaner: dados ? `Escáner: ${dados} al descubierto.` : 'Escáner: nada nuevo.', pem: dados ? `PEM: ${dados} ${dados > 1 ? 'apagados' : 'apagado'}. ¡Ahora!` : 'PEM al vacío.', suministro: dados ? `Suministros: ${dados} ${dados > 1 ? 'reparadas' : 'reparada'}.` : 'Suministros: nadie los necesitaba.' }[o.k], dados ? 'bien' : '', dados);
       if (o.k === 'escaner') m.ojos.push({ b, f: o.f, x, y, r: P.r, t: 12 });
       if (o.k === 'suministro') for (const u of m.u) if (u.b === b && cerca(u) && TIPOS[u.k].v) u.vida = Math.min(TIPOS[u.k].vida, u.vida + TIPOS[u.k].vida * .5);
       if (o.k === 'pem') for (const u of m.u) if (u.b !== b && cerca(u)) u.pem = TIPOS[u.k].v ? 7 : 4;
@@ -154,21 +167,26 @@ export function orden(m, b, o) {
   return 'Orden no válida';
 }
 
-export const blindada = (m, u) => u.k === 'base' && !!viva(m, u.b, 'capital');
+export const enAsalto = (m, b) => m.asalto?.b === b && m.t < m.asalto.fin; // último asalto: quien pierde su nave capital lo lanza todo contra una base que se queda sin escudo
+export const blindada = (m, u) => u.k === 'base' && !!viva(m, u.b, 'capital') && !enAsalto(m, 1 - u.b);
+function suelta(m) { if (m.marca) for (const u of m.u) if (u.marca === m.marca.id) { u.marca = 0; u.ord = ''; u.dx = null; } m.marca = null; }
 
 function hiere(m, u, d) {
-  if (u.vida <= 0) return;
+  if (u.vida <= 0 || u.carga) return;
   if (blindada(m, u)) { m.sucesos.push({ k: 'escudo', f: u.f, x: u.x, y: u.y }); return; }
-  u.vida -= d;
+  u.vida -= d; u.golpe = m.t;
   if (!u.b && (u.k === 'base' || u.k === 'capital') && m.t - m.alarma > 25) { m.alarma = m.t; habla(m, 'kant', u.k === 'base' ? 'Nos golpean la base. Todo lo que tengas, aquí.' : 'Céfiro bajo fuego. Trae la flota a casa.', 'peligro'); }
   if (u.vida > 0) return;
-  m.sucesos.push({ k: 'bum', f: u.f, x: u.x, y: u.y, r: TIPOS[u.k].r, u: u.k, b: u.b });
-  if (u.k === 'capital') { m.cola[u.b].o.length = 0; habla(m, u.b ? 'nilo' : 'kant', u.b ? 'Nave capital destruida. Su base se queda sin escudo y la flota abre fuego sobre ella. ¡A tierra!' : 'Hemos perdido Céfiro. La base ya no tiene escudo y nos disparan desde órbita.', u.b ? 'bien' : 'peligro'); }
+  m.sucesos.push({ k: 'bum', f: u.f, x: u.x, y: u.y, r: TIPOS[u.k].r, u: u.k, b: u.b, a: u.a });
+  if (u.k === 'as' && !u.b) { m.vuelve = m.t + CARGA.vuelve; habla(m, 'sora', `ORION ha caído. Tardará ${CARGA.vuelve} segundos en volver.`, 'peligro', 1); }
+  if (u.k === 'capital') { // refuerzos y aviso, en el paso siguiente: aquí se está recorriendo m.u y el parte del misil taparía a Kant
+    m.cola[u.b].o.length = 0; m.asalto = { b: u.b, fin: m.t + ASALTO, llega: true };
+  }
   if (u.k === 'base') { m.fin = u.b ? 'victoria' : 'derrota'; m.sucesos.push({ k: 'fin' }); }
 }
 
 export const vista = p => p.rol === 'radar' ? 900 : VISTA;
-function mira(m) { // u.ve: si el bando contrario la ve
+export function mira(m) { // u.ve: si el bando contrario la ve
   for (const u of m.u) u.ve = m.u.some(v => v.b !== u.b && v.f === u.f && lejos(u, v) < TIPOS[v.k].vis) || m.ojos.some(o => o.b !== u.b && o.f === u.f && lejos(u, o) < o.r) || m.p.some(p => p.b === 1 - u.b && p.f === u.f && lejos(u, p) < vista(p));
 }
 
@@ -179,13 +197,22 @@ function elige(m, u, T) {
     const d = lejos(u, v) - TIPOS[v.k].r; if (d > T.vis) continue;
     let n = d;
     if (T.cura) { if (v.b !== u.b || !TIPOS[v.k].v || v.vida >= TIPOS[v.k].vida) continue; }
-    else { if (v.b === u.b || !v.ve || blindada(m, v)) continue; if (T.gana === v.k) n *= .6; else if (!TIPOS[v.k].v) n *= 1.4; }
+    else { if (v.b === u.b || !v.ve || blindada(m, v)) continue; if (u.marca === v.id) n *= .2; else if (T.gana === v.k) n *= .6; else if (!TIPOS[v.k].v) n *= 1.4; }
     if (n < q) { q = n; mejor = v; }
   }
   return mejor;
 }
 
+function embiste(m, u) {
+  const c = u.carga, dx = c.x - u.x, dy = c.y - u.y, d = Math.hypot(dx, dy), p = Math.min(d, 1500 * PASO); if (d > 0) { u.x += dx / d * p; u.y += dy / d * p; } u.anda = true;
+  for (const v of m.u) if (v.b !== u.b && v.f === u.f && v.vida > 0 && !c.dados.includes(v.id) && lejos(u, v) < TIPOS.as.r + TIPOS[v.k].r + 30) { c.dados.push(v.id); hiere(m, v, CARGA.d); if (v.vida <= 0) c.caen.push(v); }
+  if (d > p) return;
+  const n = c.caen.length; u.carga = null; u.hx = u.x; u.hy = u.y; m.sucesos.push({ k: 'parte', f: u.f, x: u.x, y: u.y, n, txt: n ? n + (n > 1 ? ' derribos' : ' derribo') : '' });
+  if (!u.b) habla(m, 'sora', n ? `ORION atraviesa sus líneas: ${lista(c.caen)}.` : c.dados.length ? `ORION golpea a ${c.dados.length}. Siguen en pie.` : 'ORION no encuentra a nadie.', n ? 'bien' : '', n);
+}
+
 function mueve(m, u, T, por) {
+  if (u.carga) return embiste(m, u);
   if (T.cura && u.pem <= 0 && por.get(u.blanco)) { const v = por.get(u.blanco); if (lejos(u, v) < T.alc) v.vida = Math.min(TIPOS[v.k].vida, v.vida + T.cura * PASO); }
   if (u.pem > 0) { u.pem -= PASO; u.anda = false; return; }
   if (u.esp && m.t >= u.esp) { u.esp = 0; u.huye = false; u.dx = null; if (u.ord === 'atacar') { u.dx = u.hx; u.dy = u.hy; u.lim = plazo(m, u); } } // ya ha caído: cada uno a lo suyo
@@ -193,16 +220,16 @@ function mueve(m, u, T, por) {
   if ((m.n + u.id) % 9 === 0 || (u.blanco && !por.has(u.blanco))) u.blanco = elige(m, u, T)?.id || 0;
   const ojo = por.get(u.blanco), v = ojo && lejos(u, ojo) < T.alc * (tiene(m, u.b, 'radar', u.f) ? 1.12 : 1) + TIPOS[ojo.k].r ? ojo : null, casa = u.ord === 'defender' && Math.hypot(u.x - u.hx, u.y - u.hy);
   if (v && T.d && u.rec <= 0) {
-    u.rec = T.cad; m.balas.push({ f: u.f, b: u.b, k: u.k, x: u.x, y: u.y, o: v.id, ox: v.x, oy: v.y, d: T.d * (T.gana === v.k ? 2 : 1), v: T.area ? 420 : 900 });
+    u.rec = T.cad; u.tiro = m.t; m.balas.push({ f: u.f, b: u.b, k: u.k, x: u.x, y: u.y, o: v.id, ox: v.x, oy: v.y, d: T.d * (T.gana === v.k ? 2 : 1), v: T.area ? 420 : 900 });
     m.sucesos.push({ k: 'tiro', f: u.f, x: u.x, y: u.y, u: u.k, b: u.b });
   }
   let gx = null, gy = 0; // hacia dónde
   if (u.huye && u.dx !== null) { gx = u.dx; gy = u.dy; }
   else if (u.esp) { /* fuera del círculo, esperando a que caiga */ }
-  else if (u.dx !== null) { if (!v || T.cura) { gx = u.dx; gy = u.dy; } }
+  else if (u.dx !== null) { if (!v || T.cura || (u.marca && v.id !== u.marca)) { gx = u.dx; gy = u.dy; } } // tras una marca se dispara sin pararse
   else if (T.v && !v && ojo && !(casa > 260)) { gx = ojo.x; gy = ojo.y; } // quien defiende no persigue lejos
   else if (casa > 60 && !v) { gx = u.hx; gy = u.hy; }
-  else if (u.ord === 'atacar' && !v && (m.n + u.id) % 90 === 0) u.ord = ''; // zona limpia: vuelve a decidir sola
+  else if (u.ord === 'atacar' && !v && !u.marca && (m.n + u.id) % 90 === 0) u.ord = ''; // zona limpia: vuelve a decidir sola
   if (v && u.dx !== null) u.lim += PASO; // pararse a pelear no gasta plazo
   u.anda = false;
   if (gx !== null && T.v) {
@@ -216,7 +243,7 @@ const gira = (u, a, v) => { const d = Math.atan2(Math.sin(a - u.a), Math.cos(a -
 
 function separa(m) {
   for (let i = 0; i < m.u.length; i++) {
-    const u = m.u[i], T = TIPOS[u.k]; if (!T.v) continue;
+    const u = m.u[i], T = TIPOS[u.k]; if (!T.v || u.carga) continue;
     for (let j = 0; j < m.u.length; j++) {
       const w = m.u[j], fijo = !TIPOS[w.k].v; if (w.f !== u.f || j === i || (!fijo && j < i)) continue;
       const min = (T.r + TIPOS[w.k].r) * (fijo ? 1 : .85), dx = u.x - w.x, dy = u.y - w.y, d = Math.hypot(dx, dy) || .01; if (d >= min) continue;
@@ -241,6 +268,23 @@ export function paso(m) {
       u.dx = x + (270 + azar(m) * 60) * s; u.dy = y + (azar(m) - .5) * 320; u.lim = plazo(m, u); if (!b) m.sucesos.push({ k: 'listo', u: c.k });
     }
   }
+  const A = m.asalto;
+  if (A?.llega) {
+    habla(m, 'kant', A.b ? `Nave capital destruida. El Coro lanza su último asalto y nuestro escudo cae ${ASALTO} segundos. ¡Aguanta o remata!` : `Hemos perdido Céfiro. Quedan ${ASALTO} segundos y todos los refuerzos: su escudo ha caído. ¡A por su base!`, 'peligro');
+    A.llega = false; const [x, y] = SITIOS.t.casas[A.b], s = A.b ? -1 : 1; for (const u of m.u) if (u.b === A.b && u.f === 't' && !u.ord && !u.esp) u.dx = null;
+    const ola = ['tanque', 'dron', 'tanque', 'artilleria', 'tanque', 'dron', 'artilleria']; for (let i = 0; i < (A.b ? [6, 10, 14][m.dif] : 10); i++) { const k = i === 7 && !viva(m, A.b, 'mecha') ? 'mecha' : ola[i % 7]; nace(m, A.b, k, 't', x + (170 + (i / 4 | 0) * 80) * s, y + (i % 4 - 1.5) * 80, i % 2); } m.sucesos.push({ k: 'asalto', f: 't', b: A.b });
+  } else if (A && !A.dicho && m.t >= A.fin) { A.dicho = true; habla(m, 'kant', A.b ? 'Han gastado todo lo que tenían. La flota abre fuego sobre su base.' : 'Se acabó el asalto. Nos disparan desde órbita: remata ya.', A.b ? 'bien' : 'peligro'); }
+  if (m.vuelve && m.t >= m.vuelve) { m.vuelve = 0; if (viva(m, 0, 'capital')) { const [x, y] = SITIOS.o.casas[0]; nace(m, 0, 'as', 'o', x + 240, y); m.sucesos.push({ k: 'listo', u: 'as' }); habla(m, 'sora', 'ORION vuelve al combate.', 'bien'); } }
+  if (m.marca && m.n % 6 === 0) {
+    const k = m.marca, v = m.u.find(u => u.id === k.id);
+    if (!v) { suelta(m); habla(m, 'nilo', 'Objetivo abatido.', 'bien', 1); }
+    else if (v.ve) { for (const u of m.u) if (u.marca === k.id && !u.esp) { u.hx += v.x - k.x; u.hy += v.y - k.y; if (u.dx !== null || lejos(u, v) > TIPOS[u.k].alc) { u.dx = u.hx; u.dy = u.hy; u.lim = plazo(m, u); } } k.x = v.x; k.y = v.y; k.t = m.t; }
+    else if (m.t - k.t > 8) { suelta(m); habla(m, 'nilo', 'Hemos perdido el objetivo de vista.'); }
+  }
+  if (m.t > LARGA && m.n % 30 === 0) { // batalla larga: las naves capitales se agotan y cae antes la más tocada
+    if (m.t < LARGA + 1.01) habla(m, 'ilya', 'Quince minutos de batalla. Las dos naves capitales empiezan a ceder.', 'aviso');
+    for (const b of [0, 1]) { const c = viva(m, b, 'capital'), d = TIPOS.capital.vida / 480; if (c) { if (c.vida > d) c.vida -= d; else hiere(m, c, d); } }
+  }
   const por = new Map(m.u.map(u => [u.id, u]));
   for (const u of m.u) mueve(m, u, TIPOS[u.k], por);
   separa(m);
@@ -254,16 +298,16 @@ export function paso(m) {
   }
   m.balas = m.balas.filter(b => !b.fuera);
   if (m.n % 30 === 0) for (const b of [0, 1]) { // sin nave capital rival, la flota bombardea su base: quien domina la órbita acaba ganando y no hay tablas
-    const base = m.u.find(u => u.k === 'base' && u.b !== b), n = m.u.filter(u => u.b === b && u.f === 'o' && TIPOS[u.k].v && TIPOS[u.k].d).length; if (!base || !n || blindada(m, base)) continue;
+    const base = m.u.find(u => u.k === 'base' && u.b !== b), n = m.u.filter(u => u.b === b && u.f === 'o' && TIPOS[u.k].v && TIPOS[u.k].d).length; if (!base || !n || viva(m, 1 - b, 'capital') || enAsalto(m, 1 - b)) continue; // primero, su último asalto
     m.sucesos.push({ k: 'da', f: 't', x: base.x + (azar(m) - .5) * 180, y: base.y + (azar(m) - .5) * 180, b, area: 60 }); hiere(m, base, n * TIPOS.base.vida / 5400);
   }
   for (const z of m.misiles) if ((z.t -= PASO) <= 0) {
-    const caen = [[], []]; let dados = 0; const salvo = m.u.filter(u => u.f === z.f && u.esp).length;
-    for (const u of m.u) { const d = lejos(u, z) - TIPOS[u.k].r * .5; if (u.f !== z.f || d >= z.r || u.vida <= 0) continue; if (u.b !== z.b && !blindada(m, u)) dados++; hiere(m, u, 460 * (1 - .5 * Math.max(0, d) / z.r)); if (u.vida <= 0) caen[u.b].push(u); }
+    const caen = [[], []]; let dados = 0, combo = 0; const salvo = m.u.filter(u => u.f === z.f && u.esp).length;
+    for (const u of m.u) { const d = lejos(u, z) - TIPOS[u.k].r * .5; if (u.f !== z.f || d >= z.r || u.vida <= 0) continue; if (u.b !== z.b && !blindada(m, u)) dados++; const c = u.b !== z.b && u.pem > 0; if (c) combo++; hiere(m, u, (c ? 740 : 460) * (1 - .5 * Math.max(0, d) / z.r)); if (u.vida <= 0) caen[u.b].push(u); }
     const n = caen[1 - z.b].length, mias = caen[0].length;
-    m.sucesos.push({ k: 'misil', f: z.f, x: z.x, y: z.y, r: z.r, b: z.b, txt: z.b ? (mias ? `${mias} perdidas` : salvo ? '¡Esquivado!' : '') : n ? n + (n > 1 ? ' bajas' : ' baja') : dados ? 'Sin bajas' : 'Al vacío' });
+    m.sucesos.push({ k: 'misil', f: z.f, x: z.x, y: z.y, r: z.r, b: z.b, txt: z.b ? (mias ? `${mias} perdidas` : salvo ? '¡Esquivado!' : '') : (combo && n ? '¡COMBO! ' : '') + (n ? n + (n > 1 ? ' bajas' : ' baja') : dados ? 'Sin bajas' : 'Al vacío') });
     if (z.b) habla(m, 'nilo', mias ? `El misil nos cuesta ${mias}: ${lista(caen[0])}.` + (salvo ? ` ${salvo} lo esquivan.` : '') : salvo ? `Misil esquivado. ${salvo} a salvo.` : 'El misil del Coro no ha derribado a nadie.', mias ? 'peligro' : 'bien', mias);
-    else habla(m, 'nilo', (n ? `Impacto. ${n} ${n > 1 ? 'bajas' : 'baja'}: ${lista(caen[1])}.` : dados ? `Impacto. ${dados} tocados, ninguna baja.` : 'Misil al vacío. No había nadie.') + (mias ? ` También caen ${mias} de los nuestros.` : ''), n ? 'bien' : '', n);
+    else habla(m, 'nilo', (n ? `${combo ? '¡Combo!' : 'Impacto.'} ${n} ${n > 1 ? 'bajas' : 'baja'}: ${lista(caen[1])}.` : dados ? `Impacto. ${dados} tocados, ninguna baja.` : 'Misil al vacío. No había nadie.') + (mias ? ` También caen ${mias} de los nuestros.` : ''), n ? 'bien' : '', n);
   }
   m.misiles = m.misiles.filter(z => z.t > 0);
   for (const o of m.ojos) o.t -= PASO; m.ojos = m.ojos.filter(o => o.t > 0);
@@ -296,7 +340,8 @@ function ia(m, b) {
     const casa = mios.find(u => u.k === casaK), meta = rival.find(u => u.k === casaK);
     for (const e of [0, 1]) {
       const libres = mios.filter(u => u.f === f && u.e === e && TIPOS[u.k].v && !u.ord && u.dx === null && !u.blanco && !u.esp); if (!libres.length) continue;
-      const ve = (x, y) => { manda(m, libres, x, y, ''); }, intruso = casa && rival.find(u => u.f === f && lejos(u, casa) < 700);
+      const ve = (x, y) => { manda(m, libres, x, y, ''); }, ult = f === 't' && meta && enAsalto(m, b), intruso = !ult && casa && rival.find(u => u.f === f && lejos(u, casa) < 700);
+      if (ult) { ve(meta.x, meta.y); continue; }
       if (intruso) { ve(intruso.x, intruso.y); continue; }
       if (libres.length < Math.min(5, 2 + m.t / 180)) continue;
       const gana = p => lejos(p, libres[0]) - (p.rol === 'silo' ? 500 : 0); // el silo vale el rodeo
@@ -326,5 +371,6 @@ export function foto(m) {
     esp: Object.fromEntries(Object.keys(PODERES).map(k => [k, Math.max(0, Math.ceil((m.espera[0][k] || 0) - m.t))])),
     cola: Object.fromEntries(FRENTES.map(f => [f, m.cola[0][f].map(c => [c.k, R(100 - c.q / TIPOS[c.k].t * 100)])])),
     u: m.u.filter(u => !u.b || u.ve).map(u => [u.id, u.k, u.b, u.f, R(u.x), R(u.y), R(u.vida / TIPOS[u.k].vida * 100), u.e, blindada(m, u) ? 1 : 0, u.b ? '' : u.ord]),
-    p: m.p.map(p => [p.f, p.x, p.y, p.b, R(p.cap * 100), p.rol]), rum: rumbos(m), ojos: m.ojos.filter(o => !o.b).map(o => [o.f, R(o.x), R(o.y), o.r]), mis: m.misiles.map(z => [z.f, R(z.x), R(z.y), z.r, z.t, z.b]) };
+    p: m.p.map(p => [p.f, p.x, p.y, p.b, R(p.cap * 100), p.rol]), rum: rumbos(m), mar: m.marca?.id || 0, asa: enAsalto(m, 0) || enAsalto(m, 1) ? [m.asalto.b, Math.ceil(m.asalto.fin - m.t)] : null,
+    ori: [viva(m, 0, 'as') ? 1 : 0, Math.max(0, Math.ceil((m.espera[0].carga || 0) - m.t)), Math.max(0, Math.ceil(m.vuelve - m.t))], ojos: m.ojos.filter(o => !o.b).map(o => [o.f, R(o.x), R(o.y), o.r]), mis: m.misiles.map(z => [z.f, R(z.x), R(z.y), z.r, z.t, z.b]) };
 }

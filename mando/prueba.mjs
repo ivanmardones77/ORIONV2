@@ -1,6 +1,6 @@
 // Partidas automáticas para equilibrar: node mando/prueba.mjs [dificultad 0-2] [0 mira | 1 manda]
-// «mira»: el comandante no hace nada. «manda»: usa misil, PEM, suministros y torres, pelea el silo, esquiva y lanza el asalto cuando cae el escudo.
-import { crea, paso, orden, TIPOS, blindada } from './sim.js';
+// «mira»: el comandante no hace nada. «manda»: usa misil, PEM, suministros y torres, pelea el silo, carga con ORION, esquiva y lanza el asalto cuando cae el escudo.
+import { crea, paso, orden, TIPOS, blindada, viva } from './sim.js';
 const T0 = Date.now(), difs = process.argv[2] ? [+process.argv[2]] : [0, 1, 2];
 function juega(dif, semilla, manda) {
   const m = crea({ dif, semilla });
@@ -9,6 +9,7 @@ function juega(dif, semilla, manda) {
     if (m.misiles.some(z => z.b && z.t < 2.5 && z.t > 2.4)) orden(m, 0, { t: 'esquivar' }); // segundo y medio en reaccionar
     if (m.n % 90) continue;
     const silo = m.p.find(p => p.rol === 'silo'), alfa = m.u.filter(u => !u.b && u.f === 'o' && !u.e && TIPOS[u.k].v && !u.ord); if (silo.b && alfa.length > 2) orden(m, 0, { t: 'atacar', f: 'o', ids: alfa.map(u => u.id), x: silo.x, y: silo.y });
+    const ori = viva(m, 0, 'as'), presa = ori && m.u.filter(u => u.b && u.f === 'o' && u.ve && Math.hypot(u.x - ori.x, u.y - ori.y) < 600)[0]; if (presa && ori.vida > 250) orden(m, 0, { t: 'carga', f: 'o', x: presa.x, y: presa.y });
     for (const f of ['o', 't']) {
       const cerca = (l, z) => l.filter(u => Math.hypot(u.x - z.x, u.y - z.y) < 200).length, gordo = l => l.sort((a, b) => cerca(l, b) - cerca(l, a))[0];
       const mal = m.u.filter(u => u.b && u.f === f && u.ve && !blindada(m, u)), z = gordo(mal), rotos = m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v && u.vida < TIPOS[u.k].vida * .5), y = gordo(rotos);

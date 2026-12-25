@@ -8,6 +8,7 @@ body{display:flex}#campo{position:relative;flex:1;min-width:0;overflow:hidden}#l
 .bando{display:grid;gap:5px;width:min(270px,26vw);font-weight:700}.bando div{position:relative;height:21px;background:#0d1730cc;border-radius:2px;overflow:hidden;font-size:13px;line-height:21px}.bando i{position:absolute;inset:0;transform-origin:left;background:#2284b8}.bando span{position:relative;padding:0 8px;text-shadow:0 1px 2px #000}.bando.mal{text-align:right}.bando.mal i{background:#b3282d;transform-origin:right}
 .bando div.blindada::after{content:"";position:absolute;inset:0;border:2px solid #8dffd8;border-radius:2px}
 #centro{display:grid;justify-items:center;gap:6px}#centro nav{display:flex;gap:4px}#centro button,#pie button{background:#142346ee;padding:9px 16px;font-weight:700;min-height:40px}#centro button[aria-pressed=true]{background:#e0552f}#centro button.alerta::after{content:" !";color:#ffd76a}#reloj{font-weight:700;font-size:18px}
+#asalto{background:#c3202b;box-shadow:0 0 0 2px #ffd76a;border-radius:3px;padding:5px 14px;font-weight:700;font-size:19px}
 #pie{position:absolute;right:16px;bottom:14px;display:flex;gap:6px}#pie button[aria-pressed=true]{box-shadow:inset 0 -3px #ffd76a}
 #radio{position:absolute;left:16px;bottom:14px;display:flex;align-items:stretch;max-width:min(520px,48%);background:#0b1530ee;border-radius:3px;overflow:hidden;transition:opacity .4s}#radio[data-off]{opacity:0}#radio img{width:92px;height:92px;object-fit:cover;object-position:top;background:#1c315e}#radio div{padding:10px 16px;align-self:center;font-size:17px}#radio b{display:block;color:#ffd76a;font-size:14px}#radio.orden img{display:none}#radio.orden{border-left:5px solid var(--c)}#radio.orden b{color:var(--c)}#radio.peligro{background:#6b1a20f2}#radio.bien{background:#0f4a3df2}
 .capa{position:absolute;inset:0;z-index:3;overflow:auto;display:flex;flex-direction:column;justify-content:flex-end;gap:16px;padding:clamp(22px,5vw,64px);background:linear-gradient(90deg,rgba(5,8,19,.94),rgba(5,8,19,.5) 52%,rgba(5,8,19,.06)),var(--f) 60% 40%/cover #050813}
@@ -17,7 +18,7 @@ body{display:flex}#campo{position:relative;flex:1;min-width:0;overflow:hidden}#l
 </style></head><body>
 <div id="campo"><canvas id="lienzo" aria-label="Campo de batalla"></canvas>
 <div id="alto" hidden><div class="bando" id="nos"><div data-k="capital"><i></i><span>Estación Céfiro</span></div><div data-k="base"><i></i><span>Nuestra base</span></div></div>
-<div id="centro"><span id="reloj">0:00</span><nav><button type="button" data-f="o">Órbita</button><button type="button" data-f="t">Tierra</button></nav></div>
+<div id="centro"><span id="reloj">0:00</span><nav><button type="button" data-f="o">Órbita</button><button type="button" data-f="t">Tierra</button></nav><b id="asalto" hidden></b></div>
 <div class="bando mal" id="coro"><div data-k="capital"><i></i><span>Nave capital del Coro</span></div><div data-k="base"><i></i><span>Base del Coro</span></div></div></div>
 <div id="radio" data-off role="status"><img alt="" src="../assets/v91_assets/kant.webp"><div><b></b><span></span></div></div>
 <div id="pie" hidden><button type="button" id="bCam">Cámara automática</button><button type="button" id="bTab">Tableta aquí</button><button type="button" id="bSon">Sonido</button><button type="button" id="bPau">Pausa</button></div>

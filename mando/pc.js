@@ -1,4 +1,4 @@
-import { ANCHO, ALTO, PASO, TIPOS, PODERES, FRENTES, SITIOS, ESCUADRAS, COLOR, ROLES, vista, crea, paso, orden, foto, rumbos, viva, blindada } from './sim.js';
+import { ANCHO, ALTO, PASO, TIPOS, PODERES, FRENTES, SITIOS, ESCUADRAS, COLOR, ROLES, vista, crea, paso, orden, foto, rumbos, viva, blindada, enAsalto } from './sim.js';
 import { enlace } from './enlace.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], A = '../assets/', calma = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const NOMBRE = { kant: 'Comandante Kant', nilo: 'Nilo', sora: 'Sora Delgado', ilya: 'Ilya Torres' }, C = $('#lienzo'), g = C.getContext('2d');
@@ -18,21 +18,26 @@ const ROCA = ['massive-1', 'medium-1', 'massive-2', 'fractured', 'massive-3', 'm
 const tinte = (img, w, pinta) => { const c = document.createElement('canvas'); img.addEventListener('load', () => { c.width = w; c.height = w * img.height / img.width | 0; pinta(c.getContext('2d'), c); }); return c; };
 const BALA = [carga('v177_fx/ally-plasma.jpg'), carga('v177_fx/threat-orb.jpg')].map(i => tinte(i, 96, (x, c) => x.drawImage(i, 0, 0, c.width, c.height))); // fondo negro: se pintan sumando luz
 const sco = carga('v177_fx/scorch-decal.jpg'), QUEMA = tinte(sco, 256, (x, c) => { x.drawImage(sco, 0, 0, 256, 256); const d = x.getImageData(0, 0, 256, 256); for (let i = 0; i < d.data.length; i += 4) { const l = (d.data[i] + d.data[i + 1] + d.data[i + 2]) / 3; d.data[i + 3] = Math.max(0, Math.min(200, (235 - l) * 2)); } x.putImageData(d, 0, 0); });
-const roja = ARTE.torre[1].img[0]; ARTE.torre[1].img = [tinte(roja, 320, (x, c) => { x.drawImage(roja, 0, 0, c.width, c.height); x.globalCompositeOperation = 'multiply'; x.fillStyle = '#c8464a'; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-in'; x.drawImage(roja, 0, 0, c.width, c.height); })];
+const tizna = (img, w, col) => tinte(img, w, (x, c) => { x.drawImage(img, 0, 0, c.width, c.height); x.globalCompositeOperation = 'multiply'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-in'; x.drawImage(img, 0, 0, c.width, c.height); });
+// a.mal: medio rota · a.resto: lo que queda al caer. Las dos naves con dibujo dañado propio lo usan; las demás se tiznan aquí
+for (const [k, par] of Object.entries(ARTE)) par.forEach((a, b) => { const i = a.img[0], suyo = !b && { crucero: 'command', hospital: 'medical' }[k]; a.mal = suyo ? [carga(`v114_art/${suyo}-damaged.webp`)] : a.img.map(q => tizna(q, 320, k === 'torre' && b ? '#8a3436' : '#c4ae9f')); a.resto = tizna(i, 256, '#453c40'); });
+ARTE.torre[1].img = [tizna(ARTE.torre[1].img[0], 320, '#c8464a')];
 
 /* ---------- sonido ---------- */
-let mudo = false, callado = 0; const MUS = Object.fromEntries(Object.entries({ o: 'fleet', t: 'tank', victoria: 'victory', derrota: 'defeat', menu: 'space' }).map(([k, n]) => { const a = new Audio(); a.preload = 'none'; a.src = `${A}music/${n}.mp3`; a.loop = k.length < 5; a.volume = .32; return [k, a]; }));
+let mudo = false, callado = 0; const MUS = Object.fromEntries(Object.entries({ o: 'fleet', t: 'tank', asalto: 'boss', victoria: 'victory', derrota: 'defeat', menu: 'space' }).map(([k, n]) => { const a = new Audio(); a.preload = 'none'; a.src = `${A}music/${n}.mp3`; a.loop = !k.endsWith('a'); a.volume = .32; return [k, a]; }));
 let tema = null; const musica = k => { tema = k; for (const [n, a] of Object.entries(MUS)) if (n === k && !mudo) a.play().catch(() => {}); else a.pause(); };
 const ult = {}; const suena = (n, v = .4, cada = 90) => { const t = performance.now(); if (mudo || t < callado || t - (ult[n] || 0) < cada) return; ult[n] = t; const a = new Audio(`${A}sfx/${n}.mp3`); a.volume = v; a.play().catch(() => {}); };
 
 /* ---------- estado ---------- */
-let m = null, F = 'o', pausa = false, auto = true, red = { moviles: 0, url: '' }, av = [], fx = [], quemas = { o: [], t: [] }, marcas = [], sacude = 0, fijo = 0, cambio = 0, acum = 0, antes = 0, bajas = 0, alerta = null, lento = 0, destello = 0, letras = [];
+let m = null, F = 'o', pausa = false, auto = true, red = { moviles: 0, url: '' }, av = [], fx = [], quemas = { o: [], t: [] }, marcas = [], sacude = 0, fijo = 0, cambio = 0, acum = 0, antes = 0, bajas = 0, alerta = null, lento = 0, destello = 0, letras = [], restos = [], cita = null;
 const cam = { x: 600, y: 1000, z: .85, cerca: 1, gx: 600, gy: 1000 }, B = 400, calor = { o: new Float32Array(40), t: new Float32Array(40) };
 const calienta = (s, n) => { calor[s.f][Math.min(4, s.y / B | 0) * 8 + Math.min(7, s.x / B | 0)] += n; };
 const colorDe = q => COLOR[Object.keys(COLOR).find(k => ESCUADRAS[k[0]][+k[1]] === q)] || '#fff';
-let radioT, urge = 0; const radio = (q, txt, tono = '') => { const r = $('#radio'), t = performance.now(); if (tono === 'orden' && t < urge) return; urge = tono === 'peligro' ? t + 3500 : 0; r.className = tono; if (NOMBRE[q]) r.querySelector('img').src = `${A}v91_assets/${q}.webp`; else r.style.setProperty('--c', colorDe(q)); r.querySelector('b').textContent = NOMBRE[q] || q; r.querySelector('span').textContent = txt; delete r.dataset.off; clearTimeout(radioT); radioT = setTimeout(() => { r.dataset.off = ''; }, 6500); suena(tono === 'peligro' ? 'klaxon' : 'radio', .3, 400); };
+let radioT, urge = 0; const radio = (q, txt, tono = '') => { const r = $('#radio'), t = performance.now(); if (tono !== 'peligro' && t < urge) return; // lo urgente se lee entero
+  urge = tono === 'peligro' ? t + 3500 : 0; r.className = tono; if (NOMBRE[q]) r.querySelector('img').src = `${A}v91_assets/${q}.webp`; else r.style.setProperty('--c', colorDe(q)); r.querySelector('b').textContent = NOMBRE[q] || q; r.querySelector('span').textContent = txt; delete r.dataset.off; clearTimeout(radioT); radioT = setTimeout(() => { r.dataset.off = ''; }, 6500); suena(tono === 'peligro' ? 'klaxon' : 'radio', .3, 400); };
 const enfoca = (z, s = 5) => { if (F !== z.f) frente(z.f); cam.gx = z.x; cam.gy = z.y; fijo = antes + s * 1000; };
-function frente(f) { F = f; cambio = antes; alerta = alerta === f ? null : alerta; for (const b of $$('#centro button')) { b.setAttribute('aria-pressed', b.dataset.f === f); b.classList.toggle('alerta', alerta === b.dataset.f); } const c = foco(f); cam.x = cam.gx = c.x; cam.y = cam.gy = c.y; if (m && !m.fin) musica(f); }
+function frente(f) { F = f; cambio = antes; alerta = alerta === f ? null : alerta; for (const b of $$('#centro button')) { b.setAttribute('aria-pressed', b.dataset.f === f); b.classList.toggle('alerta', alerta === b.dataset.f); } const c = foco(f); cam.x = cam.gx = c.x; cam.y = cam.gy = c.y; if (m && !m.fin) musica(suenaA()); }
+const suenaA = () => enAsalto(m, 0) || enAsalto(m, 1) ? 'asalto' : F;
 
 /* ---------- móvil ---------- */
 const hilo = enlace('pc', o => {
@@ -52,7 +57,7 @@ setInterval(() => { if (!hilo.libre()) return; const van = av; av = []; hilo.man
 function tableta(si) { let t = $('#tableta'); if (si && !t) { t = document.createElement('iframe'); t.id = 'tableta'; t.title = 'Tableta de mando'; t.src = 'movil.html?acoplada'; document.body.append(t); } else if (!si) t?.remove(); $('#bTab').setAttribute('aria-pressed', !!si); }
 
 /* ---------- partida ---------- */
-function empieza(dif) { m = crea({ dif, semilla: Date.now() }); av = []; fx = []; marcas = []; letras = []; lento = destello = 0; quemas = { o: [], t: [] }; bajas = 0; pausa = false; auto = true; alerta = null; calor.o.fill(0); calor.t.fill(0); $('#menu').hidden = $('#final').hidden = true; $('#alto').hidden = $('#pie').hidden = false; botones(); frente('o'); tableta(!red.moviles); radio('kant', 'Dos frentes, comandante. Derriba su nave capital y el escudo de su base caerá.'); av.push({ q: 'kant', txt: 'Derriba su nave capital en órbita y el escudo de su base caerá.', tono: '' }); }
+function empieza(dif) { m = crea({ dif, semilla: Date.now() }); av = []; fx = []; marcas = []; letras = []; restos = []; cita = null; lento = destello = 0; quemas = { o: [], t: [] }; bajas = 0; pausa = false; auto = true; alerta = null; calor.o.fill(0); calor.t.fill(0); $('#menu').hidden = $('#final').hidden = true; $('#alto').hidden = $('#pie').hidden = false; botones(); frente('o'); tableta(!red.moviles); radio('kant', 'Dos frentes, comandante. Tú diriges, ORION carga cuando se lo pidas. Derriba su nave capital.'); av.push({ q: 'kant', txt: 'Derriba su nave capital. Mantén el dedo sobre un enemigo y todos irán a por él.', tono: '' }); }
 function acaba() { musica(m.fin); const v = m.fin === 'victoria', e = $('#final'); setTimeout(() => { e.hidden = false; e.style.setProperty('--f', `url(${A}v70_assets/art-${v ? 'victory' : 'defeat'}.webp)`); e.querySelector('h1').textContent = v ? 'Corredor abierto' : 'Base perdida'; e.querySelector('p').textContent = `${v ? 'La última orden del Coro ha dejado de sonar.' : 'El Coro sigue cumpliendo su orden. Kant ya prepara otra flota.'} Batalla de ${m.t / 60 | 0} min ${m.t % 60 | 0} s, ${bajas} unidades perdidas.`; $('#otra').focus(); }, 2600); }
 function botones() { $('#bCam').setAttribute('aria-pressed', auto); $('#bCam').textContent = auto ? 'Cámara automática' : 'Cámara libre'; $('#bPau').textContent = pausa ? 'Seguir' : 'Pausa'; $('#bSon').textContent = mudo ? 'Sin sonido' : 'Sonido'; }
 for (const b of $$('#dif button')) b.onclick = () => empieza(+b.dataset.d);
@@ -76,6 +81,8 @@ function foco(f) {
 function camara(dt, ya) {
   for (const f of FRENTES) for (let i = 0; i < 40; i++) calor[f][i] *= Math.exp(-dt * .5);
   if (auto && ya > fijo) { const a = foco(F), otro = F === 'o' ? 't' : 'o', b = foco(otro); if (ya - cambio > 15000 && b.n > a.n * 1.8 + 8) return frente(otro); cam.gx = a.x; cam.gy = a.y; }
+  if (cita && ya > cita.t) { if (auto) enfoca(cita, 5); cita = null; }
+  const ori = F === 'o' && m?.u.find(u => u.carga && !u.b); if (ori) { cam.gx = ori.x; cam.gy = ori.y; fijo = Math.max(fijo, ya + 900); } // la cámara persigue a ORION
   const v = 1100 * dt / cam.z, dx = (teclas.has('KeyD') || teclas.has('ArrowRight')) - (teclas.has('KeyA') || teclas.has('ArrowLeft')), dy = (teclas.has('KeyS') || teclas.has('ArrowDown')) - (teclas.has('KeyW') || teclas.has('ArrowUp')); if (dx || dy) { libre(); cam.gx += dx * v; cam.gy += dy * v; }
   const s = esc(), w = C.width / s / 2, h = C.height / s / 2, topa = (x, l, max) => l * 2 > max ? max / 2 : Math.max(l - 60, Math.min(max - l + 60, x)); cam.gx = topa(cam.gx, w, ANCHO); cam.gy = topa(cam.gy, h, ALTO);
   const k = 1 - Math.exp(-dt * (ya < fijo ? 5 : 2)); cam.x += (cam.gx - cam.x) * k; cam.y += (cam.gy - cam.y) * k;
@@ -89,7 +96,10 @@ function sucesos() {
     else if (s.k === 'listo') suena('module', .25, 500);
     else if (s.k === 'tiro') { calienta(s, .25); if (aqui) suena(s.u === 'artilleria' || s.u === 'crucero' ? 'missile' : 'gun', .13, 110); }
     else if (s.k === 'da') { calienta(s, .5); fx.push({ f: s.f, x: s.x + Math.random() * 24 - 12, y: s.y + Math.random() * 24 - 12, r: s.area ? 90 : 26, t: 0, v: 3.4 }); if (s.area && s.f === 't') quema(s, 70); if (aqui) suena(s.area ? 'explode' : 'hit', .16, 130); }
-    else if (s.k === 'bum') { const gran = s.r > 100; calienta(s, gran ? 60 : 5); if (!s.b) bajas++; for (let i = 0; i < (gran ? 14 : 1); i++) fx.push({ f: s.f, x: s.x + (gran ? Math.random() * 300 - 150 : 0), y: s.y + (gran ? Math.random() * 300 - 150 : 0), r: gran ? 170 : s.r * 2.6, t: -i * .12, v: 1.5 }); if (s.f === 't') quema(s, s.r * 2.4); if (aqui) { suena(s.r > 40 ? 'explodeBig' : 'explode', .4); sacude = Math.max(sacude, gran ? 26 : s.r > 40 ? 7 : 0); } if (gran && !m.fin) enfoca(s, 5); }
+    else if (s.k === 'carga') { if (!s.b) enfoca(s, 2.5); fx.push({ f: 'o', x: s.x, y: s.y, x2: s.x2, y2: s.y2, t: 0, v: .8, estela: true }); if (F === 'o') { suena('boost', .7, 0); suena('charged', .4, 0); } }
+    else if (s.k === 'parte') { if (s.txt) letras.push({ f: s.f, x: s.x, y: s.y - 70, txt: s.txt, c: '#8fe6ff', t: 0 }); if (aqui && s.n) { sacude = Math.max(sacude, 12); lento = calma ? 0 : .45; } }
+    else if (s.k === 'asalto') { suena('bossWarn', .7, 0); musica('asalto'); const c = SITIOS.t.casas[1 - s.b]; cita = { f: 't', x: c[0], y: c[1], t: antes + 3600 }; } // primero se ve caer la nave; luego, la base que hay que aguantar
+    else if (s.k === 'bum') { if (s.r < 100) { restos.push({ f: s.f, x: s.x, y: s.y, a: s.a, u: s.u, b: s.b, g: Math.random() - .5, t: 0 }); if (restos.length > 45) restos.shift(); } const gran = s.r > 100; calienta(s, gran ? 60 : 5); if (!s.b) bajas++; for (let i = 0; i < (gran ? 14 : 1); i++) fx.push({ f: s.f, x: s.x + (gran ? Math.random() * 300 - 150 : 0), y: s.y + (gran ? Math.random() * 300 - 150 : 0), r: gran ? 170 : s.r * 2.6, t: -i * .12, v: 1.5 }); if (s.f === 't') quema(s, s.r * 2.4); if (aqui) { suena(s.r > 40 ? 'explodeBig' : 'explode', .4); sacude = Math.max(sacude, gran ? 26 : s.r > 40 ? 7 : 0); } if (gran && !m.fin) enfoca(s, 5); }
     else if (s.k === 'misil') { calienta(s, 20); if (s.txt) letras.push({ f: s.f, x: s.x, y: s.y - 60, txt: s.txt, c: s.b ? (s.txt[0] === '¡' ? '#8dffb0' : '#ff8a7a') : '#ffd76a', t: 0 }); if (aqui) { lento = 1; destello = calma ? 0 : 1; } fx.push({ f: s.f, x: s.x, y: s.y, r: s.r * 1.5, t: 0, v: .9 }, { f: s.f, x: s.x, y: s.y, r: s.r * 1.3, t: 0, v: 1.2, aro: '#ffd76a' }); if (s.f === 't') quema(s, s.r * 1.5); if (aqui) { suena('explodeBig', .9, 0); callado = performance.now() + 1100; sacude = 30; } }
     else if (s.k === 'escudo') { if (Math.random() < .3) fx.push({ f: s.f, x: s.x, y: s.y, r: 210, t: 0, v: 3, aro: '#8dffd8' }); }
     else if (s.k === 'punto') { if (s.b === 0) suena('rescue', .4, 0); if (s.b === 1 && !aqui) { alerta = s.f; $(`#centro [data-f=${s.f}]`).classList.add('alerta'); } fx.push({ f: s.f, x: s.x, y: s.y, r: 230, t: 0, v: 1, aro: s.b ? '#ff5a4d' : '#57d9ff' }); }
@@ -127,12 +137,16 @@ function dibuja(alfa, ya) {
   for (const q of m.p) if (q.f === F) { const c = q.b === 0 ? '#57d9ff' : q.b === 1 ? '#ff5a4d' : '#b8c2d4'; g.fillStyle = c + '18'; g.beginPath(); g.arc(q.x, q.y, 190, 0, 7); g.fill(); aro(q.x, q.y, 190, c + '77', 3); g.strokeStyle = q.cap > 0 ? '#57d9ff' : '#ff5a4d'; g.lineWidth = 9; g.beginPath(); g.arc(q.x, q.y, 100, -PI / 2, -PI / 2 + Math.abs(q.cap) * PI * 2); g.stroke(); sprite(I.punto, q.x, q.y, 165, ya / 9000); }
   const sombra = (x, y, r) => { g.fillStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.ellipse(x + r * .22, y + r * .3, r, r * .85, 0, 0, 7); g.fill(); };
   SITIOS[F].rocas.forEach(([x, y, r], i) => { if (F === 't') sombra(x, y, r); sprite(ROCA[i % ROCA.length], x, y, r * 2.5, i); });
+  for (const z of restos) if (z.f === F) { const d = ARTE[z.u][z.b] || ARTE[z.u][0], v = F === 'o' ? z.t * 60 : 0; g.globalAlpha = Math.min(.85, (1 - z.t) * 2); sprite(d.resto, z.x + v * Math.cos(z.a), z.y + v * Math.sin(z.a), d[1], d[2] === null ? null : z.a + d[2] + z.g * (F === 'o' ? 1 + z.t * 4 : .6)); g.globalAlpha = 1; }
   const us = m.u.filter(u => u.f === F && (!u.b || u.ve)).sort((a, b) => TIPOS[a.k].v - TIPOS[b.k].v || a.y - b.y), en = u => [u.px + (u.x - u.px) * alfa, u.py + (u.y - u.py) * alfa];
   for (const u of us) {
-    u.px ??= u.x; u.py ??= u.y; const T = TIPOS[u.k], d = ARTE[u.k][u.b] || ARTE[u.k][0], [x, y] = en(u), fijoS = d[2] === null, img = d.img[u.anda && d.img.length > 1 ? (ya / 110 + u.id | 0) % d.img.length : 0];
+    u.px ??= u.x; u.py ??= u.y; const T = TIPOS[u.k], d = ARTE[u.k][u.b] || ARTE[u.k][0], fijoS = d[2] === null, v = u.vida / T.vida, dib = v < .5 ? d.mal : d.img, img = dib[u.anda && dib.length > 1 ? (ya / 110 + u.id | 0) % dib.length : 0], tira = T.r > 100 ? 0 : Math.max(0, 1 - (m.t - u.tiro) / .16) * T.r * .24; let [x, y] = en(u); x -= Math.cos(u.a) * tira; y -= Math.sin(u.a) * tira; // retroceso al disparar
     if (F === 't' && T.v) sombra(x, y, T.r * 1.05); if (u.k === 'torre') sprite(I.pad, x, y, 112, null);
     if (F === 'o' && u.anda && T.v) { const l = T.r * (1.1 + Math.random() * .4), a = u.a + PI, q = g.createLinearGradient(x + Math.cos(a) * T.r, y + Math.sin(a) * T.r, x + Math.cos(a) * (T.r + l), y + Math.sin(a) * (T.r + l)); q.addColorStop(0, u.b ? '#ff8a5acc' : '#7de3ffcc'); q.addColorStop(1, '#0000'); g.strokeStyle = q; g.lineWidth = T.r * .5; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + Math.cos(a) * T.r, y + Math.sin(a) * T.r); g.lineTo(x + Math.cos(a) * (T.r + l), y + Math.sin(a) * (T.r + l)); g.stroke(); }
-    sprite(img, x, y, d[1], fijoS ? (d[3] || !T.v ? null : 0) : u.a + d[2]);
+    const giro = fijoS ? (d[3] || !T.v ? null : 0) : u.a + d[2]; sprite(img, x, y, d[1], giro);
+    if (m.t - u.golpe < .07 && !calma) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = T.r > 100 ? .25 : .7; sprite(img, x, y, d[1], giro); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
+    if (v < .35 && !pausa && fx.length < 260 && Math.random() < .09) fx.push({ f: F, x: x + (Math.random() - .5) * T.r, y: y + (Math.random() - .5) * T.r, r: T.r * .8, t: 0, v: .7, humo: true });
+    if (u.id === m.marca?.id) { g.setLineDash([26, 15]); g.lineDashOffset = calma ? 0 : ya / 16; aro(x, y, T.r * 1.25 + 14, '#ffd76a', 6); g.setLineDash([]); letra('Objetivo', x, y + T.r * 1.25 + 52, 28, '#ffd76a'); }
     if (blindada(m, u)) { g.globalAlpha = .34 + Math.sin(ya / 400) * .08; sprite(I.escudo, x, y, 430, null); g.globalAlpha = 1; }
     if (u.pem > 0) aro(x, y, T.r * (1.1 + Math.random() * .25), '#c79bff', 4);
   }
@@ -141,7 +155,10 @@ function dibuja(alfa, ya) {
   for (const b of m.balas) if (b.f === F && !TIPOS[b.k].area) sprite(BALA[b.b], b.x, b.y, b.k === 'crucero' ? 120 : 62, Math.atan2(b.oy - b.y, b.ox - b.x));
   g.globalCompositeOperation = 'source-over';
   for (const b of m.balas) if (b.f === F && TIPOS[b.k].area) sprite(b.b ? I.misilM : I.misil, b.x, b.y, 58, Math.atan2(b.oy - b.y, b.ox - b.x) + (b.b ? PI : 0));
-  for (const e of fx) if (e.f === F && e.t >= 0) { if (e.aro) { g.globalAlpha = 1 - e.t; if (e.lleno) { g.fillStyle = e.aro + '33'; g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill(); } aro(e.x, e.y, e.r * (.35 + .65 * Math.sqrt(e.t)), e.aro, 8 * (1 - e.t) + 2); } else { g.globalAlpha = e.t > .75 ? (1 - e.t) * 4 : 1; sprite(BUM[Math.min(3, e.t * 4 | 0)], e.x, e.y, e.r * (1.3 + e.t * .7), 0); } g.globalAlpha = 1; }
+  for (const e of fx) if (e.f === F && e.t >= 0) {
+    if (e.humo) { g.fillStyle = `rgba(38,36,44,${.5 * (1 - e.t)})`; g.beginPath(); g.arc(e.x, e.y - e.t * 46, e.r * (.35 + e.t * .8), 0, 7); g.fill(); continue; }
+    if (e.estela) { const q = g.createLinearGradient(e.x, e.y, e.x2, e.y2); q.addColorStop(0, '#57d9ff00'); q.addColorStop(1, '#dff8ff'); g.globalCompositeOperation = 'lighter'; g.globalAlpha = (1 - e.t) * .8; g.strokeStyle = q; g.lineCap = 'round'; g.lineWidth = 62 * (1 - e.t); const k = Math.min(1, e.t * 2.1); g.beginPath(); g.moveTo(e.x, e.y); g.lineTo(e.x + (e.x2 - e.x) * k, e.y + (e.y2 - e.y) * k); g.stroke(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; continue; }
+    if (e.aro) { g.globalAlpha = 1 - e.t; if (e.lleno) { g.fillStyle = e.aro + '33'; g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill(); } aro(e.x, e.y, e.r * (.35 + .65 * Math.sqrt(e.t)), e.aro, 8 * (1 - e.t) + 2); } else { g.globalAlpha = e.t > .75 ? (1 - e.t) * 4 : 1; sprite(BUM[Math.min(3, e.t * 4 | 0)], e.x, e.y, e.r * (1.3 + e.t * .7), 0); } g.globalAlpha = 1; }
   pintaNiebla(); g.drawImage(niebla, 0, 0, ANCHO, ALTO);
   for (const z of m.misiles) if (z.f === F) { const c = z.b ? '#ff5a4d' : '#ffd76a', k = z.t / 4; g.fillStyle = c + '2b'; g.beginPath(); g.arc(z.x, z.y, z.r, 0, 7); g.fill(); aro(z.x, z.y, z.r, c, 5); aro(z.x, z.y, z.r * k, c, 3); if (k < .3) { const y = z.y - k * 3600, q = g.createLinearGradient(0, y - 900, 0, y); q.addColorStop(0, c + '00'); q.addColorStop(1, '#fff3dc'); g.fillStyle = q; g.beginPath(); g.moveTo(z.x - 6, y - 900); g.lineTo(z.x + 6, y - 900); g.lineTo(z.x + 26, y); g.lineTo(z.x - 26, y); g.fill(); sprite(z.b ? I.misilM : I.misil, z.x, y, 190, z.b ? -PI / 2 : PI / 2); // el dibujo del Coro mira a la izquierda
     } }
@@ -149,7 +166,7 @@ function dibuja(alfa, ya) {
   for (const [f, e, x, y, hx, hy, o] of rumbos(m)) if (f === F) { // la orden, a la vista: de la escuadra a su destino
     const c = COLOR[f + e], a = Math.atan2(hy - y, hx - x), d = Math.hypot(hx - x, hy - y); if (d < 90) continue;
     g.globalAlpha = .85; g.strokeStyle = c; g.lineWidth = 7; g.lineCap = 'butt'; g.setLineDash([34, 22]); g.lineDashOffset = calma ? 0 : -ya / 14; g.beginPath(); g.moveTo(x + Math.cos(a) * 50, y + Math.sin(a) * 50); g.lineTo(hx - Math.cos(a) * 34, hy - Math.sin(a) * 34); g.stroke(); g.setLineDash([]);
-    g.fillStyle = c; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - Math.cos(a - .45) * 52, hy - Math.sin(a - .45) * 52); g.lineTo(hx - Math.cos(a + .45) * 52, hy - Math.sin(a + .45) * 52); g.fill(); g.globalAlpha = 1; letra(`${ESCUADRAS[f][e]} ${o === 'defender' ? 'defiende' : 'ataca'}`, hx, hy - 34, 32, c);
+    g.fillStyle = c; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - Math.cos(a - .45) * 52, hy - Math.sin(a - .45) * 52); g.lineTo(hx - Math.cos(a + .45) * 52, hy - Math.sin(a + .45) * 52); g.fill(); g.globalAlpha = 1; if (m.marca?.f !== f) letra(`${ESCUADRAS[f][e]} ${o === 'defender' ? 'defiende' : 'ataca'}`, hx, hy - 34, 32, c);
   }
   for (const z of marcas) if (z.f === F) { const c = z.d ? '#8dffb0' : '#ffd76a'; g.globalAlpha = z.t; aro(z.x, z.y, 40 + 90 * z.t, c, 6); aro(z.x, z.y, 14, c, 6); g.globalAlpha = 1; }
   for (const l of letras) if (l.f === F) { g.globalAlpha = Math.min(1, (1 - l.t) * 3); letra(l.txt, l.x, l.y - l.t * 90, 62 * (l.t < .06 ? 1.6 - l.t * 10 : 1), l.c); g.globalAlpha = 1; }
@@ -157,6 +174,7 @@ function dibuja(alfa, ya) {
 }
 function marcador() {
   for (const [id, b] of [['#nos', 0], ['#coro', 1]]) for (const d of $$(id + ' div')) { const u = viva(m, b, d.dataset.k); d.firstElementChild.style.transform = `scaleX(${u ? u.vida / TIPOS[u.k].vida : 0})`; d.classList.toggle('blindada', !!u && blindada(m, u)); }
+  const A = enAsalto(m, 0) || enAsalto(m, 1), e = $('#asalto'); e.hidden = !A || !!m.fin; if (A) e.textContent = `${m.asalto.b ? 'Último asalto del Coro' : 'Nuestro último asalto'} · ${Math.ceil(m.asalto.fin - m.t)} s`; else if (tema === 'asalto') musica(F);
   $('#reloj').textContent = pausa ? 'En pausa' : `${m.t / 60 | 0}:${String(m.t % 60 | 0).padStart(2, '0')}`;
 }
 function bucle(ya) {
@@ -166,7 +184,7 @@ function bucle(ya) {
     const z = m.misiles.find(z => z.f === F && z.t < 1.4); for (const q of m.misiles) { if (q.b && !q.visto) { q.visto = true; if (auto) enfoca(q, 5.5); } if (q.t < 1.2 && !q.oido && q.f === F) { q.oido = true; suena('missile', .6, 0); } }
     cam.cerca += ((z || lento > .3 ? calma ? 1 : 1.5 : 1) - cam.cerca) * (1 - Math.exp(-real * (z ? 2.6 : 2))); lento = Math.max(0, lento - real / 1.1); destello *= Math.exp(-real * 4.5);
     dt = real * (lento ? 1 - .85 * Math.min(1, lento * 1.6) : z && z.t < .25 ? .4 : 1); const vol = performance.now() < callado ? .02 : .32; for (const a of Object.values(MUS)) if (Math.abs(a.volume - vol) > .005) a.volume += (vol - a.volume) * (1 - Math.exp(-real * (vol < .1 ? 20 : 1.5)));
-    for (const l of letras) l.t += real / 2.6; letras = letras.filter(l => l.t < 1);
+    for (const z of restos) z.t += dt / 20; restos = restos.filter(z => z.t < 1); for (const l of letras) l.t += real / 2.6; letras = letras.filter(l => l.t < 1);
     acum += dt; while (acum >= PASO) { acum -= PASO; for (const u of m.u) { u.px = u.x; u.py = u.y; } paso(m); } sucesos(); for (const e of fx) e.t += dt * e.v; fx = fx.filter(e => e.t < 1); for (const z of marcas) z.t -= dt * .7; marcas = marcas.filter(z => z.t > 0); sacude *= Math.exp(-dt * 6); }
   camara(real, ya); dibuja(acum / PASO, ya); marcador();
 }

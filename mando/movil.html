@@ -3,7 +3,7 @@
 <link rel="icon" href="../assets/icon/icon-48.png"><link rel="stylesheet" href="estilo.css">
 <style>
 #todo{height:100dvh;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);gap:6px;padding:max(6px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
-header{display:flex;align-items:center;gap:14px;font-weight:700;font-size:17px}header small{font-size:12px;font-weight:500;color:#b9cbe0}#reloj{margin-left:auto}#cr{color:#ffd76a}
+header{display:flex;align-items:center;gap:14px;font-weight:700;font-size:17px}header small{font-size:12px;font-weight:500;color:#b9cbe0}#reloj{margin-left:auto}#reloj.asalto{background:#c3202b;padding:0 8px;border-radius:3px}#cr{color:#ffd76a}
 #ener{flex:1;max-width:150px;height:18px;position:relative;background:#18284a;border-radius:2px;overflow:hidden}#ener i{position:absolute;inset:0;transform-origin:left;background:#2c9fd0}#ener b{position:absolute;inset:0;font-size:12px;line-height:18px;text-align:center}
 #mapas{container-type:size;display:flex;flex-direction:column;gap:6px;min-height:0;align-items:center;justify-content:center}.mapa{position:relative;flex:none;width:min(100cqw,calc((50cqh - 3px)*1.6));aspect-ratio:1.6}
 .mapa canvas{display:block;height:100%;width:100%;touch-action:none;background:#0a1226;border-radius:3px}.mapa span{position:absolute;left:8px;top:5px;font-weight:700;font-size:13px;text-shadow:0 1px 3px #000;pointer-events:none}
@@ -13,20 +13,21 @@ header{display:flex;align-items:center;gap:14px;font-weight:700;font-size:17px}h
 #panel button[aria-pressed=true],#panel button[aria-selected=true]{background:#e0552f}#panel button[aria-pressed=true] small{color:#ffe6d4}#panel button:disabled{opacity:.45}
 .esc{border-bottom:4px solid var(--c)!important}.pestanas button{min-height:38px!important}
 #cosas{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}#cosas button{padding:4px 2px;min-height:74px;font-size:12px;display:grid;justify-items:center;align-content:center;gap:1px}#cosas img{width:34px;height:30px;object-fit:contain}
+#cosas [data-id=carga]{grid-column:1/-1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:14px;border-bottom:4px solid #fff}#cosas [data-id=carga] small{margin:0}
 #cosas em{position:absolute;right:4px;top:2px;font:700 13px OrionUI;color:#ffd76a}#cosas u{position:absolute;left:0;right:0;bottom:0;height:4px;background:#ffd76a;transform-origin:left}
 #panel #esquiva{position:absolute;z-index:2;inset:0 0 auto;height:92px;background:#c3202b;font-size:26px;box-shadow:0 0 0 3px #ffd76a}#panel #esquiva small{font-size:14px;color:#ffe6d4}#cosas .rebaja small{color:#8dffb0}
 #radio{min-height:36px;display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.2;background:#0d1730;border-radius:3px;padding:2px 8px 2px 2px}#radio img{width:34px;height:34px;object-fit:cover;object-position:top}#radio img[hidden]+span{padding-left:8px}#radio.peligro{background:#7c1f24}#radio.bien{background:#125042}#radio.no{background:#59420f}
 #espera{position:fixed;inset:0;z-index:5;display:grid;align-content:end;gap:12px;padding:26px 22px max(30px,env(safe-area-inset-bottom));background:linear-gradient(0deg,#050813 34%,rgba(5,8,19,.2)),url(../assets/v91_assets/bridge.webp) 45% 0/auto 74% no-repeat #050813}
 #espera h1{margin:0;font:italic 900 56px/.9 OrionDisplay,Impact,sans-serif;color:#fff3dc;text-shadow:3px 3px 0 #a42b30}#espera p{margin:0;max-width:34em;font-size:16px}#espera button{justify-self:start;background:#e0552f;padding:14px 24px;font-weight:700;font-size:18px}
-@media(orientation:landscape) and (min-width:600px){#todo{grid-template:auto minmax(0,1fr)/minmax(0,1.05fr) minmax(300px,1fr)}header{grid-column:1/3}#panel{align-content:start;overflow:auto}#cosas button{min-height:62px}}
-@media(max-height:740px) and (orientation:portrait){#cosas button{min-height:64px}#cosas img{height:24px}#panel button{min-height:42px}}
+@media(orientation:landscape) and (min-width:600px){#todo{grid-template:auto minmax(0,1fr)/minmax(0,1.05fr) minmax(300px,1fr)}header{grid-column:1/3}#panel{align-content:start;overflow:auto}#cosas button{min-height:62px}#cosas [data-id=carga]{min-height:42px}}
+@media(max-height:740px) and (orientation:portrait){#cosas button{min-height:60px}#cosas [data-id=carga]{min-height:40px}#cosas img{height:24px}#panel button{min-height:42px}}
 </style></head><body>
 <div id="todo">
 <header><span id="cr">0</span><small id="ing"></small><div id="ener" role="img" aria-label="Energía"><i></i><b></b></div><span id="reloj">0:00</span></header>
 <div id="mapas"><div class="mapa" data-f="o"><canvas aria-label="Mapa de la órbita"></canvas><span>Órbita</span></div><div class="mapa" data-f="t"><canvas aria-label="Mapa de tierra"></canvas><span>Tierra</span></div></div>
 <div id="panel">
 <button type="button" id="esquiva" hidden><b></b><small></small></button>
-<div id="radio" role="status"><img alt="" src="../assets/v91_assets/kant.webp"><span>Tus tropas pelean solas. Toca una escuadra y luego el mapa para darle una orden.</span></div>
+<div id="radio" role="status"><img alt="" src="../assets/v91_assets/kant.webp"><span>Tus tropas pelean solas. Toca una escuadra y luego el mapa. Mantén el dedo sobre un enemigo para marcarlo.</span></div>
 <div class="fila" id="escuadras"></div>
 <div class="fila" id="ordenes"><button data-o="atacar">Atacar</button><button data-o="defender">Defender</button><button data-o="replegar">Replegar</button><button data-o="libre">Libre</button></div>
 <div class="fila pestanas" role="tablist"><button role="tab" data-p="apoyo">Ataque y defensa</button><button role="tab" data-p="fabrica">Fabricar</button></div>
