@@ -1,11 +1,11 @@
-import { ANCHO, ALTO, TIPOS, PODERES, FRENTES, ESCUADRAS, SITIOS } from './sim.js';
+import { ANCHO, ALTO, TIPOS, PODERES, FRENTES, ESCUADRAS, SITIOS, COLOR, ROLES } from './sim.js';
 import { enlace } from './enlace.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], A = '../assets/';
 const acoplada = new URLSearchParams(location.search).has('acoplada'); // dentro de la ventana del PC
-const COLOR = { o0: '#57d9ff', o1: '#ffd76a', t0: '#8dffb0', t1: '#ff9df0' }, MAL = '#ff5a4d';
+const MAL = '#ff5a4d';
 const DIBUJO = { misil: 'v113_sprites/pickup-missile', pem: 'v113_sprites/pickup-emp', suministro: 'v113_sprites/pickup-repair', escaner: 'v113_sprites/pickup-turbo', torre: 'v169_td/canon',
   caza: 'v114_art/mara', fragata: 'v114_art/frigate', crucero: 'v114_art/command', hospital: 'v114_art/medical', as: 'v114_art/hero', dron: 'v111_sprites/repair-drone', tanque: 'v107_art/tank', artilleria: 'v113_sprites/morph-1', reparador: 'v113_sprites/repair', mecha: 'v113_sprites/mecha-land' };
-let F = null, sel = null, modo = 'atacar', apoyo = null, pestana = 'apoyo', dedo = null, toma = acoplada, pc = acoplada, marcas = []; const pos = new Map(), mios = new Set();
+let F = null, sel = null, modo = 'atacar', apoyo = null, pestana = 'apoyo', dedo = null, toma = acoplada, pc = acoplada, marcas = [], esquivo = false, urge = 0; const pos = new Map(), mios = new Set();
 
 const vibra = p => { try { navigator.vibrate?.(p); } catch { /* sin vibración */ } };
 const suena = n => { if (acoplada) return; const a = new Audio(`${A}sfx/${n}.mp3`); a.volume = .5; a.play().catch(() => {}); };
@@ -14,7 +14,7 @@ let radioT = 0; const radio = (txt, tono = '', q = '') => { const r = $('#radio'
 const red = enlace('movil', recibe, r => { if (r.corte) pc = false; else if ('pc' in r) pc = r.pc; if (!pc) F = null; espera(); }, acoplada);
 function recibe(m) {
   if (m.menu) { F = null; return espera(); }
-  pc = true; for (const a of m.av || []) if (a.n) { if (mios.delete(a.n)) { radio(a.txt, 'no'); vibra(60); suena('beep'); } } else { radio(a.txt, a.tono, a.q); if (a.tono === 'peligro') { vibra([120, 60, 120]); suena('klaxon'); } }
+  pc = true; for (const a of m.av || []) if (a.n) { if (mios.delete(a.n)) { radio(a.txt, 'no'); vibra(60); suena('beep'); } } else if (a.tono === 'orden') { if (Date.now() > urge) radio(`${a.q}: ${a.txt}`); } else { radio(a.txt, a.tono, a.q); urge = Date.now() + 2500; if (a.golpe) { vibra(Array.from({ length: Math.min(6, a.golpe) * 2 - 1 }, (_, i) => i % 2 ? 50 : 90)); suena(a.tono === 'peligro' ? 'hit' : 'achievement'); } else if (a.tono === 'peligro') { vibra([120, 60, 120]); suena('klaxon'); } }
   F = m; const vivos = new Set(m.u.map(u => u[0])); for (const k of pos.keys()) if (!vivos.has(k)) pos.delete(k);
   espera(); pinta();
 }
@@ -25,12 +25,20 @@ function espera() {
 $('#espera button').onclick = () => { toma = true; suena('ok'); vibra(30); document.documentElement.requestFullscreen?.().catch(() => {}); espera(); };
 const manda = o => { o.n = Math.random().toString(36).slice(2); mios.add(o.n); vibra(20); suena('blip'); red.manda(o).then(ok => { if (!ok && mios.delete(o.n)) radio('La orden no ha llegado al PC', 'no'); }); };
 
+/* ---------- esquivar: un toque, solo mientras haya un misil del Coro encima de los nuestros ---------- */
+function peligro() {
+  const z = F.mis.filter(z => z[5]), n = F.u.filter(u => !u[2] && TIPOS[u[1]].v && z.some(q => q[0] === u[3] && Math.hypot(u[4] - q[1], u[5] - q[2]) < q[3] + TIPOS[u[1]].r * .5 + 40)).length, b = $('#esquiva'); if (!z.length) esquivo = false;
+  b.hidden = esquivo || !n; if (!b.hidden) { pon(b, 'b', `¡Esquivar! ${Math.ceil(Math.min(...z.map(q => q[4])))} s`); pon(b, 'small', n > 1 ? `${n} unidades bajo el misil` : 'Una unidad bajo el misil'); }
+}
+$('#esquiva').onclick = () => { esquivo = true; $('#esquiva').hidden = true; manda({ t: 'esquivar' }); };
+
 /* ---------- panel ---------- */
 const gente = s => F ? F.u.filter(u => !u[2] && u[3] === s[0] && u[7] === +s[1] && TIPOS[u[1]].v) : [];
 const boton = (padre, id, html) => { let b = padre.querySelector(`[data-id="${id}"]`); if (!b) { b = document.createElement('button'); b.type = 'button'; b.dataset.id = id; padre.append(b); b.innerHTML = html; } return b; };
 const pon = (b, s, v) => { const e = s ? b.querySelector(s) : b; if (e.textContent !== v) e.textContent = v; };
 function pinta() {
   if (!F) return;
+  peligro();
   pon(document, '#cr', F.cr + ' cr'); pon(document, '#ing', `+${F.ing}/s`); pon(document, '#ener b', 'Energía ' + F.en); $('#ener i').style.transform = `scaleX(${F.en / 100})`; pon(document, '#reloj', `${F.t / 60 | 0}:${String(F.t % 60).padStart(2, '0')}`);
   for (const f of FRENTES) for (const e of [0, 1]) {
     const s = f + e, b = boton($('#escuadras'), s, `<span>${ESCUADRAS[f][e]}</span><small></small><small class="o"></small>`), g = gente(s); b.className = 'esc'; b.style.setProperty('--c', COLOR[s]);
@@ -42,12 +50,12 @@ function pinta() {
   const c = $('#cosas'); if (c.dataset.p !== pestana) { c.replaceChildren(); c.dataset.p = pestana; }
   if (pestana === 'apoyo') for (const k of ['misil', 'pem', 'escaner', 'suministro', 'torre']) {
     const P = PODERES[k] || TIPOS.torre, b = boton(c, k, `<img alt="" src="${A}${DIBUJO[k]}.webp"><span>${P.n}</span><small></small><em></em>`), e = F.esp[k] || 0; b.title = P.p;
-    pon(b, 'small', k === 'torre' ? P.c + ' cr' : P.c + ' en.'); pon(b, 'em', e ? e + ' s' : ''); b.disabled = e > 0 || (k === 'torre' ? F.cr : F.en) < P.c || (P.orbita && !F.p.some(p => p[0] === 'o' && p[3] === 0)); b.setAttribute('aria-pressed', apoyo === k);
+    const falta = P.silo && !F.p.some(p => p[5] === 'silo' && p[3] === 0); pon(b, 'small', falta ? 'pide el silo' : k === 'torre' ? P.c + ' cr' : P.c + ' en.'); pon(b, 'em', e ? e + ' s' : ''); b.disabled = e > 0 || (k === 'torre' ? F.cr : F.en) < P.c || falta; b.setAttribute('aria-pressed', apoyo === k);
     if (b.disabled && apoyo === k) apoyo = null;
     b.onclick = () => { apoyo = apoyo === k ? null : k; if (apoyo) radio(`${P.n}: ${P.p}. Mantén el dedo en el mapa para apuntar y suelta.`); pinta(); };
   } else {
     for (const [k, T] of Object.entries(TIPOS)) if (T.f && T.v) {
-      const b = boton(c, k, `<img alt="" src="${A}${DIBUJO[k]}.webp"><span>${T.n}</span><small>${T.c} cr</small><em></em><u></u>`), q = F.cola[T.f], n = q.filter(i => i[0] === k).length; b.title = T.p; pon(b, 'em', n ? '×' + n : ''); b.querySelector('u').style.transform = `scaleX(${q[0]?.[0] === k ? q[0][1] / 100 : 0})`; b.disabled = F.cr < T.c;
+      const b = boton(c, k, `<img alt="" src="${A}${DIBUJO[k]}.webp"><span>${T.n}</span><small></small><em></em><u></u>`), q = F.cola[T.f], n = q.filter(i => i[0] === k).length; b.title = T.p; pon(b, 'small', F.pr[k] + ' cr'); b.classList.toggle('rebaja', F.pr[k] < T.c); pon(b, 'em', n ? '×' + n : ''); b.querySelector('u').style.transform = `scaleX(${q[0]?.[0] === k ? q[0][1] / 100 : 0})`; b.disabled = F.cr < F.pr[k];
       b.onclick = () => { manda({ t: 'producir', k, e: sel?.[0] === T.f ? +sel[1] : -1 }); radio(`${T.n}: ${T.p}.`); };
     }
     const b = boton(c, 'auto', '<span>Fábrica automática</span><small></small>'); b.style.cssText = 'grid-column:1/-1;min-height:40px'; b.setAttribute('aria-pressed', F.auto); pon(b, 'small', F.auto ? 'La IA gasta los créditos por ti. Apágala para ahorrar' : 'Apagada: solo se fabrica lo que pidas'); b.onclick = () => manda({ t: 'auto', si: !F.auto });
@@ -81,7 +89,9 @@ function dibuja() {
     const aro = (x, y, r, col, w = 2) => { g.strokeStyle = col; g.lineWidth = w * px / s; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }, disco = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
     for (const [x, y, r] of SITIOS[f].rocas) disco(x, y, r, 'rgba(150,140,150,.3)');
     for (const o of F.ojos) if (o[0] === f) { disco(o[1], o[2], o[3], 'rgba(141,255,216,.08)'); aro(o[1], o[2], o[3], 'rgba(141,255,216,.5)', 1); }
-    for (const [pf, x, y, b, cap] of F.p) if (pf === f) { const col = b === 0 ? '#57d9ff' : b === 1 ? MAL : '#9aa7bd'; disco(x, y, 190, col + '22'); aro(x, y, 190, col + '88', 1); g.strokeStyle = cap > 0 ? '#57d9ff' : MAL; g.lineWidth = 3 * px / s; g.beginPath(); g.arc(x, y, 130, -1.57, -1.57 + Math.abs(cap) / 100 * 6.283); g.stroke(); disco(x, y, 45, col); }
+    const letra = (txt, x, y, col) => { g.font = `700 ${11.5 * px / s}px OrionUI`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 3 * px / s; g.strokeStyle = '#050813'; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
+    for (const [pf, x, y, b, cap, rol] of F.p) if (pf === f) { const col = b === 0 ? '#57d9ff' : b === 1 ? MAL : '#9aa7bd'; disco(x, y, 190, col + '22'); aro(x, y, 190, col + '88', 1); g.strokeStyle = cap > 0 ? '#57d9ff' : MAL; g.lineWidth = 3 * px / s; g.beginPath(); g.arc(x, y, 130, -1.57, -1.57 + Math.abs(cap) / 100 * 6.283); g.stroke(); disco(x, y, 45, col); letra(ROLES[rol].n, x, y + 190 + 9 * px / s, b === 0 ? '#8fe6ff' : b === 1 ? '#ff9a90' : '#dfe6f2'); }
+    for (const [rf, e, x, y, hx, hy] of F.rum) if (rf === f) { g.strokeStyle = COLOR[f + e]; g.lineWidth = 2 * px / s; g.setLineDash([7 * px / s, 5 * px / s]); g.beginPath(); g.moveTo(x, y); g.lineTo(hx, hy); g.stroke(); g.setLineDash([]); aro(hx, hy, 5 * px / s, COLOR[f + e], 2); }
     const min = 3.2 * px / s;
     for (const [id, k, b, uf, x, y, v, e, esc] of F.u) {
       if (uf !== f) continue; const p = pos.get(id) || { x, y }; p.x += (x - p.x) * .16; p.y += (y - p.y) * .16; pos.set(id, p);

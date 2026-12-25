@@ -1,11 +1,14 @@
-// Partidas automáticas para equilibrar: node mando/prueba.mjs [dificultad 0-2]
-// «mira»: el comandante no hace nada. «manda»: usa misil, PEM, suministros y torres, y lanza el asalto cuando cae el escudo.
+// Partidas automáticas para equilibrar: node mando/prueba.mjs [dificultad 0-2] [0 mira | 1 manda]
+// «mira»: el comandante no hace nada. «manda»: usa misil, PEM, suministros y torres, pelea el silo, esquiva y lanza el asalto cuando cae el escudo.
 import { crea, paso, orden, TIPOS, blindada } from './sim.js';
 const T0 = Date.now(), difs = process.argv[2] ? [+process.argv[2]] : [0, 1, 2];
 function juega(dif, semilla, manda) {
   const m = crea({ dif, semilla });
   while (!m.fin && m.t < 1800) {
-    paso(m); m.sucesos.length = m.radio.length = 0; if (m.n % 90 || !manda) continue;
+    paso(m); m.sucesos.length = m.radio.length = 0; if (!manda) continue;
+    if (m.misiles.some(z => z.b && z.t < 2.5 && z.t > 2.4)) orden(m, 0, { t: 'esquivar' }); // segundo y medio en reaccionar
+    if (m.n % 90) continue;
+    const silo = m.p.find(p => p.rol === 'silo'), alfa = m.u.filter(u => !u.b && u.f === 'o' && !u.e && TIPOS[u.k].v && !u.ord); if (silo.b && alfa.length > 2) orden(m, 0, { t: 'atacar', f: 'o', ids: alfa.map(u => u.id), x: silo.x, y: silo.y });
     for (const f of ['o', 't']) {
       const cerca = (l, z) => l.filter(u => Math.hypot(u.x - z.x, u.y - z.y) < 200).length, gordo = l => l.sort((a, b) => cerca(l, b) - cerca(l, a))[0];
       const mal = m.u.filter(u => u.b && u.f === f && u.ve && !blindada(m, u)), z = gordo(mal), rotos = m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v && u.vida < TIPOS[u.k].vida * .5), y = gordo(rotos);
@@ -18,4 +21,4 @@ function juega(dif, semilla, manda) {
   }
   return `${(m.fin || 'tablas').slice(0, 3)} ${(m.t / 60).toFixed(0).padStart(2)}m`;
 }
-for (const dif of difs) for (const manda of [false, true]) { const r = []; for (let s = 1; s <= 8 && Date.now() - T0 < 40e3; s++) r.push(juega(dif, s, manda)); console.log('dif', dif, manda ? 'manda' : 'mira ', r.join('  ')); }
+for (const dif of difs) for (const manda of process.argv[3] ? [process.argv[3] === '1'] : [false, true]) { const r = []; for (let s = 1; s <= 12 && Date.now() - T0 < 40e3; s++) r.push(juega(dif, s, manda)); console.log('dif', dif, manda ? 'manda' : 'mira ', r.join('  ')); }
