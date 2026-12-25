@@ -220,12 +220,12 @@ export function orden(m, b, o) {
       }
       if (n && !b) m.hitos.esquivos++; return n ? '' : 'Nadie en peligro';
     }
-    case 'marcar': { // las dos escuadras de ese frente van a por un enemigo concreto y lo siguen
+    case 'marcar': { // las dos escuadras de ese frente, o solo las de ids, van a por un enemigo concreto y lo siguen
       const v = m.u.find(u => u.id === o.id && u.b !== b); if (!v || !v.ve) return 'Ese enemigo no está a la vista';
       if (blindada(m, v)) return 'Su base tiene escudo: derriba antes la nave capital';
-      const us = m.u.filter(u => u.b === b && u.f === v.f && TIPOS[u.k].v && !u.esp && !u.carga); if (!us.length) return 'No queda nadie en ese frente';
+      const solo = Array.isArray(o.ids) && o.ids.length > 0, us = (solo ? mias() : m.u.filter(u => u.b === b && TIPOS[u.k].v)).filter(u => u.f === v.f && !u.esp && !u.carga); if (!us.length) return 'No queda nadie en ese frente';
       suelta(m, b); manda(m, us, v.x, v.y, 'atacar'); for (const u of us) u.marca = v.id; m.marca[b] = { id: v.id, f: v.f, x: v.x, y: v.y, t: m.t, fin: b ? m.t + 20 : Infinity };
-      if (b) habla(m, 'nilo', `El Coro va a por ${v.k === 'as' ? 'ORION' : `${v.k === 'artilleria' ? 'una' : 'un'} ${TIPOS[v.k].n.toLowerCase()} de ${ESCUADRAS[v.f][v.e]}`}. Retira esa escuadra o cúbrela.`, 'aviso'); else habla(m, 'Escuadras', `Objetivo: ${lista([v])}. Vamos todos.`, 'orden'); return '';
+      if (b) habla(m, 'nilo', `El Coro va a por ${v.k === 'as' ? 'ORION' : `${v.k === 'artilleria' ? 'una' : 'un'} ${TIPOS[v.k].n.toLowerCase()} de ${ESCUADRAS[v.f][v.e]}`}. Retira esa escuadra o cúbrela.`, 'aviso'); else habla(m, 'Escuadras', `Objetivo: ${lista([v])}. ${solo ? 'Vamos a por él.' : 'Vamos todos.'}`, 'orden'); return '';
     }
     case 'carga': { // ORION (o el As del Coro) atraviesa las líneas: intocable mientras dura
       const u = viva(m, b, 'as'); if (!sitio || o.f !== 'o') return 'ORION carga en órbita. Toca ese mapa'; if (!u) return 'ORION no está en combate'; if (u.pem > 0) return 'ORION está apagada'; if ((m.espera[b].carga || 0) > m.t) return 'ORION recarga';

@@ -1,5 +1,5 @@
 // node --test mando/
-import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http';
+import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http'; import { createHash } from 'node:crypto'; import { qr } from './qr.js';
 import { crea, paso, orden, foto, viva, precio, blindada, mira, premio, ocurre, galones, choque, disputado, linea, territorio, tropa, ala, salta, tramo, enFuria, SALTO, FURIA, RAYO, OLA, REFUERZO, duelo, TIPOS, MAPAS, FRENTES, ANCHO, PREMIO, PASO } from './sim.js'; import { servidor } from './servidor.mjs'; import { PASOS, creaGuia, avanza, anota } from './guia.js';
 const corre = (m, s) => { for (let i = 0; i < s / PASO; i++) paso(m); };
 const mias = (m, f, e) => m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v && (e === undefined || u.e === e));
@@ -188,4 +188,15 @@ test('servidor: pasa la orden del móvil al PC, la foto al móvil y no enseña o
   const crudo = ruta => new Promise(ya => http.get({ host: '127.0.0.1', port: P, path: ruta }, r => { r.resume(); ya(r.statusCode); }));
   for (const x of ['/.git/config', '/server.js', '/mando/servidor.mjs', '/mando/../package.json', '/assets/..%2f.git/config', '/assets/..%5cserver.js', '/%']) assert.ok(await crudo(x) >= 400, x);
   assert.equal(await crudo('/assets/icon/icon-48.png'), 200); assert.equal((await fetch(U + '/assets/sfx/ok.mp3', { headers: { range: 'bytes=0-9' } })).status, 206);
+});
+
+test('marcar con ids: solo van las elegidas', () => {
+  const m = crea(), v = m.u.find(u => u.b && u.f === 'o' && TIPOS[u.k].v), us = mias(m, 'o', 0); v.ve = true;
+  assert.equal(orden(m, 0, { t: 'marcar', id: v.id, ids: us.map(u => u.id) }), ''); assert.ok(us.every(u => u.marca === v.id)); assert.ok(mias(m, 'o', 1).every(u => u.marca !== v.id));
+  v.ve = true; assert.match(orden(m, 0, { t: 'marcar', id: v.id, ids: mias(m, 't').map(u => u.id) }), /nadie/);
+});
+
+test('QR: el de una dirección ya leída con un lector de verdad no cambia, y lo que no cabe se rechaza', () => {
+  assert.equal(createHash('sha1').update(qr('https://ivanmardones77.github.io/ORIONV2/mando/movil.html#0123456789abcdef').flat().join('')).digest('hex'), 'b262b183bf8d672d3c3cb5dfbc89357fea48955a');
+  assert.ok(qr('x'.repeat(106))); assert.equal(qr('x'.repeat(107)), null);
 });

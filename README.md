@@ -15,6 +15,7 @@ Cada punto sirve para algo: el silo da el misil, los radares dan vista y alcance
 
 - Jugar: doble clic en `mando/JUGAR.cmd` (o `npm run mando`) y abrir `http://127.0.0.1:8773/mando/`. No necesita instalar nada.
 - Móvil: `mando/movil.html` por la misma dirección. El servidor solo escucha en el equipo; al móvil se llega por Tailscale.
-- Sin móvil o publicado en la web: la tableta se acopla dentro de la ventana del PC.
-- `sim.js` reglas e IA · `pc.js` imagen · `movil.js` tableta · `enlace.js` y `servidor.mjs` conexión.
+- Sin móvil se manda directamente sobre la batalla: tocar o arrastrar tus naves, recuadro para elegir varias, y poderes y fábrica debajo. En la web abierta en un móvil, la batalla va arriba y los mandos abajo.
+- En la web, «Conectar el móvil» enseña un código QR: el móvil se enlaza directamente con el PC dentro de la misma wifi. El servicio público de PeerJS solo los presenta.
+- `sim.js` reglas e IA · `pc.js` imagen · `movil.js` mando del móvil · `panel.js` botones comunes · `enlace.js`, `directo.js`, `qr.js` y `servidor.mjs` conexión.
 - Pruebas: `node --test mando/` · equilibrio: `node mando/prueba.mjs`.

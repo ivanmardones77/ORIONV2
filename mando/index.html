@@ -2,8 +2,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#050813"><meta name="description" content="Dos ejércitos con vida propia, bajo tu mando.">
 <link rel="icon" href="../assets/icon/icon-48.png"><link rel="stylesheet" href="estilo.css">
 <style>
-body{display:flex}#campo{position:relative;flex:1;min-width:0;overflow:hidden}#lienzo{position:absolute;inset:0;width:100%;height:100%;cursor:grab}#lienzo:active{cursor:grabbing}
-#tableta{width:min(400px,42vw);border:0;border-left:3px solid #e0552f;background:#050813}
+body{display:flex;flex-direction:column}#campo{position:relative;flex:1;min-width:0;overflow:hidden}#lienzo{position:absolute;inset:0;width:100%;height:100%;touch-action:none}#lienzo.apunta{cursor:crosshair}
+/* mandos bajo la batalla, cuando no hay un móvil conectado */
+#panel{flex:none;display:grid;grid-template:"mini mandos apoyo" "mini mandos fabrica"/auto minmax(310px,1fr) minmax(0,2.3fr);gap:6px;padding:6px 8px 8px;background:#050813;border-top:3px solid #e0552f}
+#mini{grid-area:mini;width:206px;height:129px;touch-action:none;background:#0a1226;border-radius:3px;cursor:pointer}#mandos{grid-area:mandos;display:grid;gap:6px;align-content:space-between}#apoyo{grid-area:apoyo}#fabrica{grid-area:fabrica}
+#cuenta{display:flex;align-items:center;gap:12px;font-weight:700;font-size:17px}#cuenta small{font-size:12px;font-weight:500;color:#b9cbe0}#cr{color:#ffd76a}#cuenta #ener{max-width:none}
+#panel #ordenes button{min-height:34px}#panel #apoyo,#panel #fabrica{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}#panel .cosas button{min-height:61px}#panel .cosas img{height:26px}#panel .cosas [data-id=ofensiva]{font-size:16px}#panel #fabrica [data-id=auto]{font-size:11.5px;line-height:1.1}#panel #fabrica [data-id=auto] small{font-size:10px;margin:0}
+#panel [data-tecla]::before{content:attr(data-tecla);position:absolute;left:5px;top:3px;font-size:11px;font-weight:500;color:#b9cbe0}#panel .esc[data-tecla]::before{left:auto;right:5px;top:auto;bottom:3px}
+#esquiva{position:absolute;z-index:2;left:50%;bottom:96px;transform:translateX(-50%);min-width:270px;padding:12px 26px;background:#c3202b;font-weight:700;font-size:28px;line-height:1.15;box-shadow:0 0 0 3px #ffd76a}#esquiva small{display:block;font-size:14px;font-weight:500;color:#ffe6d4}
+#conecta{align-items:flex-start;z-index:5}#conecta h1{font-size:60px}#conecta canvas{width:min(270px,60vw);height:auto;border-radius:3px}
 #alto{position:absolute;left:0;right:0;top:0;display:flex;gap:18px;align-items:flex-start;justify-content:space-between;padding:12px 16px 34px;background:linear-gradient(#050813dd,#05081300);pointer-events:none}#alto button{pointer-events:auto}
 .bando{display:grid;gap:5px;width:min(270px,26vw);font-weight:700}.bando div{position:relative;height:21px;background:#0d1730cc;border-radius:2px;overflow:hidden;font-size:13px;line-height:21px}.bando i{position:absolute;inset:0;transform-origin:left;background:#2284b8}.bando span{position:relative;padding:0 8px;text-shadow:0 1px 2px #000}.bando.mal{text-align:right}.bando.mal i{background:#b3282d;transform-origin:right}
 .bando div.blindada::after{content:"";position:absolute;inset:0;border:2px solid #8dffd8;border-radius:2px}
@@ -19,12 +26,23 @@ body{display:flex}#campo{position:relative;flex:1;min-width:0;overflow:hidden}#l
 .capa{position:absolute;inset:0;z-index:3;overflow:auto;display:flex;flex-direction:column;justify-content:flex-end;gap:16px;padding:clamp(22px,5vw,64px);background:linear-gradient(90deg,rgba(5,8,19,.94),rgba(5,8,19,.5) 52%,rgba(5,8,19,.06)),var(--f) 60% 40%/cover #050813}
 .capa h1{margin:0;font:italic 900 clamp(58px,10vw,132px)/.86 OrionDisplay,Impact,sans-serif;color:#fff3dc;text-shadow:4px 4px 0 #a42b30,8px 8px 0 #050813}.capa h1 small{display:block;font:700 20px/1.6 OrionUI;color:#ffd76a;text-shadow:none}.capa p{margin:0;max-width:36em;font-size:18px}
 .capa nav{display:flex;flex-wrap:wrap;gap:9px}.capa button{text-align:left;padding:13px 20px;min-width:180px;background:#142346;border-left:5px solid #57d9ff;font-weight:700;font-size:18px}.capa button small{display:block;font-weight:500;font-size:13.5px;color:#b9cbe0}.capa button.va{background:#e0552f;border-color:#ffd76a}.capa button.va small{color:#ffe6d4}.capa button:hover{filter:brightness(1.2)}.capa a{color:#dfe9f7}
-#enlace{border-left:5px solid #ffd76a;padding:8px 14px;background:#0d1730cc;max-width:44em}#enlace.si{border-color:#8dffb0}#enlace b{user-select:text;-webkit-user-select:text;color:#ffd76a;overflow-wrap:anywhere}
+#enlace{border-left:5px solid #ffd76a;padding:8px 14px;background:#0d1730cc;max-width:44em}#enlace.si{border-color:#8dffb0}#enlace button{min-width:0;padding:8px 14px;font-size:15px;margin-left:8px;border-color:#ffd76a}#enlace b{user-select:text;-webkit-user-select:text;color:#ffd76a;overflow-wrap:anywhere}
 #duelo{position:absolute;inset:0;z-index:4;background:#050813;overflow:hidden}#duelo video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}#duelo video.va{opacity:1}
 #duelo::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 22vmin #050813}#duelo[data-f=pide]::after{box-shadow:inset 0 0 26vmin #a3101c}
 #duelo b{position:absolute;z-index:1;left:0;right:0;top:9%;text-align:center;font:italic 900 clamp(44px,7.5vw,104px)/1 OrionDisplay,Impact,sans-serif;color:#fff3dc;text-shadow:4px 4px 0 #a42b30,7px 7px 0 #050813}#duelo[data-f=pierde] b{color:#ff8a7a}#duelo:not([data-f=pide]) b{animation:quita .5s 1.5s both}@keyframes quita{to{opacity:0}}
 #duelo button{position:absolute;z-index:1;font-weight:700;background:#142346ee}#duelo [data-l]{top:50%;width:132px;height:132px;margin-top:-66px;border-radius:50%;font-size:58px;visibility:hidden}#duelo[data-f=pide] [data-l]{visibility:visible;opacity:.55}#duelo [data-l="-1"]{left:12%}#duelo [data-l="1"]{right:12%}
 #duelo[data-f=pide] .ya{opacity:1;background:#e0552f;box-shadow:0 0 0 4px #fff3dc}#duelo .ya::after{content:"";position:absolute;inset:-7px;border:6px solid #ffd76a;border-radius:50%;animation:cierra var(--d) linear both}@keyframes cierra{from{transform:scale(2.6)}to{transform:scale(1);border-color:#ff5a4d}}#duelo .salta{right:16px;bottom:14px;padding:12px 18px}
+@media(pointer:coarse){#panel [data-tecla]::before{content:none}}
+/* la web en un móvil: de pie, la batalla arriba y los mandos abajo; tumbado, a la derecha */
+@media(max-width:899px),(max-height:499px){
+#panel{grid-template:"mini mandos" "apoyo apoyo" "fabrica fabrica"/auto minmax(0,1fr);gap:5px;padding:5px max(6px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(6px,env(safe-area-inset-left))}#mini{width:122px;height:auto;aspect-ratio:1.6;align-self:start}#mandos{gap:5px}
+.fila{gap:5px}#panel button{font-size:12.5px;padding:4px 2px;min-height:40px}#panel button small{font-size:10.5px;margin-top:0}#panel .esc u{display:none}#panel #ordenes button{min-height:36px;font-size:11.5px}
+#panel #apoyo,#panel #fabrica{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}#panel .cosas button{min-height:47px;font-size:11.5px}#panel .cosas img{width:26px;height:19px}#panel .cosas [data-id=ofensiva],#panel .cosas [data-id=auto]{grid-column:span 2}
+#alto{padding:8px 8px 24px;gap:8px}.bando{width:27vw;gap:4px}.bando div{height:17px;font-size:10px;line-height:17px;white-space:nowrap}.bando span{padding:0 4px}#centro button{padding:6px 11px 13px;min-height:36px;font-size:13px}#reloj{font-size:14px}#asalto{font-size:13px;padding:3px 8px}
+#radio{left:8px;bottom:8px;max-width:calc(100% - 16px)}#radio img{width:44px;height:44px}#radio div{font-size:13px;padding:4px 10px}#radio b{font-size:12px}#caidas{right:8px;top:104px;font-size:12px}#guia{left:8px;right:8px;width:auto;top:92px;font-size:14.5px;padding:7px 12px}#esquiva{bottom:64px;font-size:23px;padding:10px 20px}
+#pie{right:8px;bottom:auto;top:64px;gap:4px}#pie button{padding:5px 9px;min-height:34px;font-size:12px}#bCam,#bMov,#enlace:not(.si){display:none}
+.capa{padding:20px 18px;gap:12px}.capa h1{font-size:54px}.capa p{font-size:15.5px}.capa nav{display:grid;grid-template-columns:1fr 1fr;width:100%}.capa button{min-width:0;padding:11px 12px;font-size:16px}#resumen dl{width:100%}#resumen dl div{min-width:0}}
+@media(max-height:499px) and (orientation:landscape){body{flex-direction:row}#panel{width:min(350px,44vw);align-content:start;overflow:auto;border-top:0;border-left:3px solid #e0552f}#mini{width:96px}#panel .cosas button{min-height:43px}.capa{justify-content:flex-start}.capa h1{font-size:40px}.capa nav{grid-template-columns:repeat(4,1fr)}}
 </style></head><body>
 <div id="campo"><canvas id="lienzo" aria-label="Campo de batalla"></canvas>
 <div id="alto" hidden><div class="bando" id="nos"><div data-k="capital"><i></i><span>Estación Céfiro</span></div><div data-k="base"><i></i><span>Nuestra base</span></div></div>
@@ -33,13 +51,18 @@ body{display:flex}#campo{position:relative;flex:1;min-width:0;overflow:hidden}#l
 <div id="radio" data-off role="status"><img alt="" src="../assets/v91_assets/kant.webp"><div><b></b><span></span></div></div>
 <div id="guia" role="status" hidden><b></b><span></span><button type="button" id="sinGuia">Seguir sin guía</button></div>
 <ul id="caidas" aria-label="Bajas"></ul>
-<div id="pie" hidden><button type="button" id="bCam">Cámara automática</button><button type="button" id="bTab">Tableta aquí</button><button type="button" id="bSon">Sonido</button><button type="button" id="bPau">Pausa</button></div>
+<div id="pie" hidden><button type="button" id="bCam">Cámara automática</button><button type="button" id="bMov">Usar el móvil</button><button type="button" id="bSon">Sonido</button><button type="button" id="bPau">Pausa</button></div>
+<button type="button" id="esquiva" hidden><b></b><small></small></button>
 <section id="duelo" aria-label="Duelo de ases" hidden><b role="status"></b><button type="button" data-l="-1" aria-label="Esquivar a la izquierda">◀</button><button type="button" data-l="1" aria-label="Esquivar a la derecha">▶</button><button type="button" class="salta">Saltar</button></section>
 <section class="capa" id="menu" style="--f:url(../assets/mando_art/menu.webp)"><h1><small>ORION · DLC</small>Alto Mando</h1>
 <p>El Coro ya no tiene quien lo mande, pero una de sus flotas sigue cumpliendo la última orden que recibió: cerrar el corredor a la Tierra. Kant te deja su silla. Tus tropas saben pelear solas. Tú decides dónde, cuándo y qué cae del cielo.</p>
-<div id="enlace"></div>
+<div id="enlace"><span></span> <button type="button" id="conectar">Conectar el móvil</button></div>
 <nav id="dif"><button type="button" data-d="0" data-g="1">Primera batalla<small>Kant te enseña, en Fácil</small></button><button type="button" data-d="0">Fácil<small>Para aprender a mandar</small></button><button type="button" data-d="1" class="va">Normal<small>Sin ti, casi siempre pierden</small></button><button type="button" data-d="2">Difícil<small>El Coro esquiva: usa PEM y misil a la vez</small></button></nav>
 <a href="../index.html">Volver a ORION</a></section>
 <section class="capa" id="final" hidden><h1></h1><p></p><div id="resumen"><dl></dl><div id="premio"><i id="medalla"></i><b></b><ul></ul></div></div><nav><button type="button" class="va" id="otra">Otra batalla</button><button type="button" id="sale">Volver a ORION</button></nav></section>
+<section class="capa" id="conecta" style="--f:url(../assets/v91_assets/bridge.webp)" aria-label="Conectar el móvil" hidden><h1><small>Tu móvil es el mando</small>Escanea</h1><canvas role="img" aria-label="Código QR para abrir el mando en el móvil"></canvas><p></p><nav><button type="button">Cerrar</button></nav></section>
 </div>
+<div id="panel" hidden><canvas id="mini" aria-label="Mapa del frente: toca para mover la cámara"></canvas>
+<div id="mandos"><div id="cuenta"><span id="cr">0</span><small id="ing"></small><div id="ener" role="img" aria-label="Energía"><i></i><b></b></div></div><div class="fila" id="escuadras"></div><div class="fila" id="ordenes"><button type="button" data-o="atacar">Atacar</button><button type="button" data-o="defender">Defender</button><button type="button" data-o="replegar">Replegar</button><button type="button" data-o="libre">Libre</button></div></div>
+<div class="cosas" id="apoyo"></div><div class="cosas" id="fabrica"></div></div>
 <script type="module" src="pc.js"></script></body></html>
