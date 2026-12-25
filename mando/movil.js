@@ -4,8 +4,8 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const acoplada = new URLSearchParams(location.search).has('acoplada'); // dentro de la ventana del PC
 const MAL = '#ff5a4d';
 const DIBUJO = { misil: 'v113_sprites/pickup-missile', pem: 'v113_sprites/pickup-emp', suministro: 'v113_sprites/pickup-repair', escaner: 'mando_art/icono-escaner', torre: 'v169_td/canon',
-  caza: 'v114_art/mara', fragata: 'v114_art/frigate', crucero: 'v114_art/command', hospital: 'v114_art/medical', as: 'v114_art/hero', dron: 'mando_art/dron-orion', tanque: 'v107_art/tank', artilleria: 'v113_sprites/morph-1', reparador: 'v113_sprites/repair', mecha: 'mando_art/mecha-orion-2' };
-const MALO = { caza: 'v169_td/drone', fragata: 'v169_td/porta', crucero: 'v114_art/carrier', hospital: 'v114_art/medical', as: 'v169_td/ace', dron: 'v113_sprites/drone', tanque: 'v113_sprites/armored', artilleria: 'v113_sprites/boss-missiles', reparador: 'v113_sprites/repair', mecha: 'mando_art/mecha-coro-2', torre: 'mando_art/torre-coro', capital: 'mando_art/capital-coro', base: 'mando_art/base-coro' };
+  caza: 'v114_art/mara', fragata: 'v114_art/frigate', crucero: 'v114_art/command', hospital: 'v114_art/medical', as: 'v114_art/hero', dron: 'mando_art/dron-orion', tanque: 'v107_art/tank', artilleria: 'v113_sprites/morph-1', reparador: 'v113_sprites/repair', mecha: 'mando_art/mecha-orion-2', acorazado: 'mando_art/acorazado-orion', portanaves: 'mando_art/portanaves-orion' };
+const MALO = { caza: 'v169_td/drone', fragata: 'v169_td/porta', crucero: 'v114_art/carrier', hospital: 'v114_art/medical', as: 'v169_td/ace', dron: 'v113_sprites/drone', tanque: 'v113_sprites/armored', artilleria: 'v113_sprites/boss-missiles', reparador: 'v113_sprites/repair', mecha: 'mando_art/mecha-coro-2', torre: 'mando_art/torre-coro', capital: 'mando_art/capital-coro', base: 'mando_art/base-coro', acorazado: 'mando_art/acorazado-coro', portanaves: 'mando_art/portanaves-coro', kami: 'v169_td/kami' };
 const foto = n => { const i = new Image(); i.src = A + n; return i; }; for (const k in MALO) MALO[k] = foto(MALO[k] + '.webp');
 const PUNTO = Object.fromEntries(Object.keys(ROLES).map(k => [k, foto(`mando_art/punto-${k}.webp`)])), CASA = { capital: [foto('mando_art/capital-orion.webp'), MALO.capital], base: [foto('mando_art/base-orion.webp'), MALO.base] };
 let F = null, sel = null, modo = 'atacar', apoyo = null, pestana = 'apoyo', dedo = null, toma = acoplada, pc = acoplada, marcas = [], esquivo = [], lupa = null, paso = '', urge = 0, urgeP = 0, largo = 0, tira = null; const linde = {}, pos = new Map(), mios = new Set();
@@ -29,6 +29,7 @@ function recibe(m) {
 let fase = '';
 function escena(d) {
   const e = $('#duelo'), f = d?.f || ''; if (f === fase) return; fase = f; e.hidden = !d; if (!d) return;
+  const cine = f.startsWith('cine'); e.classList.toggle('cine', cine); if (cine) { e.querySelector('span').textContent = d.titulo; e.querySelector('small').textContent = 'Mira el PC'; return vibra(60); }
   e.querySelector('span').textContent = { entra: 'Duelo de ases', pide: '¡Esquiva!', gana: '¡Derribado!', pierde: '¡Tocada!' }[f];
   e.querySelector('small').textContent = { entra: 'Mira el PC. Pulsa el lado que se encienda', pide: d.lado < 0 ? 'A la izquierda' : 'A la derecha', gana: 'Su As ya no vuela', pierde: 'ORION tardará 45 segundos en volver' }[f];
   for (const b of e.querySelectorAll('button:not(.salta)')) { b.disabled = f !== 'pide'; b.classList.toggle('ya', f === 'pide' && +b.dataset.l === d.lado); }
@@ -47,7 +48,7 @@ const amenazas = () => [...F.mis.filter(z => z[5]).map(z => z.slice(0, 3).join()
 function peligro() {
   const z = F.mis.filter(z => z[5] && !esquivo.includes(z.slice(0, 3).join())), c = F.car && !esquivo.includes('as' + F.car.slice(2, 4)) ? F.car : null, mias = F.u.filter(u => !u[2] && TIPOS[u[1]].v), b = $('#esquiva');
   const bajo = mias.filter(u => z.some(q => q[0] === u[3] && Math.hypot(u[4] - q[1], u[5] - q[2]) < q[3] + TIPOS[u[1]].r * .5 + 40)).length, en = c ? mias.filter(u => u[3] === 'o' && Math.abs(enCalle(...c.slice(0, 4), u[4], u[5]) ?? 999) < ancho(u[1]) + 45).length : 0, n = bajo || en;
-  b.hidden = !n; if (!b.hidden) { pon(b, 'b', bajo ? `¡Esquivar! ${Math.ceil(Math.min(...z.map(q => q[4])))} s` : '¡Esquivar!'); pon(b, 'small', `${n > 1 ? `${n} unidades` : 'Una unidad'} ${bajo ? 'bajo el misil' : 'en el camino de su As'}`); }
+  b.hidden = !n; if (!b.hidden) { pon(b, 'b', bajo ? `¡Esquivar! ${Math.ceil(Math.min(...z.map(q => q[4])))} s` : '¡Esquivar!'); pon(b, 'small', `${n > 1 ? `${n} unidades` : 'Una unidad'} ${bajo ? 'bajo el misil' : c[5] ? 'en la línea de su rayo' : 'en el camino de su As'}`); }
 }
 $('#esquiva').onclick = () => { esquivo = amenazas(); $('#esquiva').hidden = true; manda({ t: 'esquivar' }); };
 
@@ -68,6 +69,7 @@ function pinta() {
   for (const b of $$('.pestanas button')) b.setAttribute('aria-selected', b.dataset.p === pestana);
   const c = $('#cosas'); if (c.dataset.p !== pestana) { c.replaceChildren(); c.dataset.p = pestana; }
   if (pestana === 'apoyo') {
+    const [q, r] = F.ofe, o = boton(c, 'ofensiva', '<span>¡Ofensiva!</span><small></small>'); o.disabled = q > 0; o.classList.toggle('va', r > 0); pon(o, 'small', r ? `todos atacan ${r} s` : q ? `lista en ${q} s` : 'todo el ejército ataca a la vez'); o.onclick = () => { apoyo = null; vibra([60, 40, 60, 40, 200]); suena('bossWarn'); manda({ t: 'ofensiva' }); };
     const [viva, e, v] = F.ori, b = boton(c, 'carga', `<img alt="" src="${A}${DIBUJO.as}.webp"><span>Carga de ORION</span><small></small>`); b.disabled = !viva || e > 0; if (b.disabled && apoyo === 'carga') apoyo = null; b.setAttribute('aria-pressed', apoyo === 'carga');
     pon(b, 'small', viva ? e ? `recarga ${e} s` : 'lista' : v ? `vuelve en ${v} s` : 'sin Céfiro no vuelve'); b.onclick = () => { apoyo = apoyo === 'carga' ? null : 'carga'; if (apoyo) radio('ORION: arrastra en la órbita para apuntar y suelta. Atraviesa todo lo que pille.'); pinta(); };
   }
@@ -77,8 +79,8 @@ function pinta() {
     if (b.disabled && apoyo === k) apoyo = null;
     b.onclick = () => { apoyo = apoyo === k ? null : k; if (apoyo) radio(`${P.n}: ${P.p}. Mantén el dedo en el mapa para apuntar y suelta.`); pinta(); };
   } else {
-    for (const [k, T] of Object.entries(TIPOS)) if (T.f && T.v && k !== 'as') {
-      const b = boton(c, k, `<img alt="" src="${A}${DIBUJO[k]}.webp"><span>${T.n}</span><small></small><em></em><u></u>`), q = F.cola[T.f], n = q.filter(i => i[0] === k).length; b.title = T.p; pon(b, 'small', `${F.pr[k]} cr${T.grupo ? ` · ${T.grupo} ud.` : ''}`); b.classList.toggle('rebaja', F.pr[k] < T.c); pon(b, 'em', n ? '×' + n : ''); b.querySelector('u').style.transform = `scaleX(${q[0]?.[0] === k ? q[0][1] / 100 : 0})`; b.disabled = F.cr < F.pr[k];
+    for (const [k, T] of Object.entries(TIPOS)) if (T.f && T.v && k !== 'as' && !T.solo) {
+      const b = boton(c, k, `<img alt="" src="${A}${DIBUJO[k]}.webp"><span>${T.n}</span><small></small><em></em><u></u>`), q = F.cola[T.f], n = q.filter(i => i[0] === k).length; b.title = T.p; pon(b, 'small', `${F.pr[k]}\u00a0cr${T.grupo ? ` ${T.grupo}\u00a0ud.` : ''}`); b.classList.toggle('rebaja', F.pr[k] < T.c); pon(b, 'em', n ? '×' + n : ''); b.querySelector('u').style.transform = `scaleX(${q[0]?.[0] === k ? q[0][1] / 100 : 0})`; b.disabled = F.cr < F.pr[k];
       b.onclick = () => { manda({ t: 'producir', k, e: sel?.[0] === T.f ? +sel[1] : -1 }); radio(`${T.n}: ${T.p}.`); };
     }
     const b = boton(c, 'auto', '<span>Fábrica automática</span><small></small>'); b.style.cssText = 'grid-column:1/-1;min-height:40px'; b.setAttribute('aria-pressed', F.auto); pon(b, 'small', F.auto ? 'La IA gasta los créditos por ti. Apágala para ahorrar' : 'Apagada: solo se fabrica lo que pidas'); b.onclick = () => manda({ t: 'auto', si: !F.auto });

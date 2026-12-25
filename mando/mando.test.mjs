@@ -1,6 +1,6 @@
 // node --test mando/
 import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http';
-import { crea, paso, orden, foto, viva, precio, blindada, mira, premio, ocurre, galones, choque, disputado, linea, territorio, tropa, OLA, REFUERZO, duelo, TIPOS, MAPAS, FRENTES, ANCHO, PREMIO, PASO } from './sim.js'; import { servidor } from './servidor.mjs'; import { PASOS, creaGuia, avanza, anota } from './guia.js';
+import { crea, paso, orden, foto, viva, precio, blindada, mira, premio, ocurre, galones, choque, disputado, linea, territorio, tropa, ala, salta, tramo, enFuria, SALTO, FURIA, RAYO, OLA, REFUERZO, duelo, TIPOS, MAPAS, FRENTES, ANCHO, PREMIO, PASO } from './sim.js'; import { servidor } from './servidor.mjs'; import { PASOS, creaGuia, avanza, anota } from './guia.js';
 const corre = (m, s) => { for (let i = 0; i < s / PASO; i++) paso(m); };
 const mias = (m, f, e) => m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v && (e === undefined || u.e === e));
 
@@ -70,7 +70,7 @@ test('ORION carga, no sufre mientras atraviesa, recarga y vuelve si cae', () => 
 const as = (m, x, y) => { const u = { ...m.u.find(u => u.b && u.k === 'caza'), id: 7777, k: 'as', x, y, vida: TIPOS.as.vida, dx: null }; m.u.push(u); return u; };
 test('el As del Coro avisa, se le esquiva y el PEM lo para', () => {
   const prueba = que => {
-    const m = crea(); m.cred = [-1e6, -1e6]; m.u = m.u.filter(u => !u.b || !TIPOS[u.k].v || u.k === 'caza').filter((u, i, l) => !u.b || u.k !== 'caza' || l.findIndex(v => v.b && v.k === 'caza') === i); const a = as(m, 1500, 1250), us = mias(m, 'o').filter(u => u.k !== 'as'); m.u = m.u.filter(u => !(u.b && u.k === 'caza')); us.forEach((u, i) => { u.x = 1200 - i * 60; u.y = 1250; u.vida = 100; u.dx = null; u.ord = 'defender'; u.hx = u.x; u.hy = u.y; }); mira(m); m.ener[0] = 100;
+    const m = crea(); m.cred = [-1e6, -1e6]; m.u = m.u.filter(u => !u.b || !TIPOS[u.k].v || u.k === 'caza').filter((u, i, l) => !u.b || u.k !== 'caza' || l.findIndex(v => v.b && v.k === 'caza') === i); const a = as(m, 1500, 1250), us = mias(m, 'o').filter(u => u.k !== 'as'); m.u = m.u.filter(u => !(u.b && u.k === 'caza')); us.forEach((u, i) => { u.x = 1200 - i * 60; u.y = 1250; u.vida = Math.min(u.vida, 20); u.dx = null; u.ord = 'defender'; u.hx = u.x; u.hy = u.y; }); mira(m); m.ener[0] = 100;
     assert.equal(orden(m, 1, { t: 'carga', f: 'o', x: 700, y: 1250 }), ''); assert.ok(foto(m).car); assert.match(m.radio.at(-1).txt, /Esquiva/); corre(m, .3);
     if (que === 'esquiva') assert.equal(orden(m, 0, { t: 'esquivar' }), ''); if (que === 'pem') assert.equal(orden(m, 0, { t: 'poder', k: 'pem', f: 'o', x: a.x, y: a.y }), ''); corre(m, 2.4); return us.filter(u => u.vida <= 0).length;
   };
@@ -146,6 +146,32 @@ test('la cámara encuentra el choque con los dos bandos y no delata a los oculto
   const z = choque(m, 't'); assert.ok(z.x > 1300 && z.x < 1600 && Math.abs(z.y - 1010) < 40); assert.ok(z.l >= 150); b.forEach(u => { u.ve = false; }); assert.equal(choque(m, 't'), null);
   assert.ok(Math.abs(antes.parte - .5) < .12, 'parte ' + antes.parte); assert.ok(antes.s.length > 10); m.p.filter(p => p.f === 't').forEach(p => { p.b = 0; }); assert.ok(territorio('t', m).parte > antes.parte + .1); assert.ok(disputado(m, 't'));
   assert.deepEqual(linea([]).s, []);
+});
+test('la flota vuela en ala: nadie encima de nadie y las grandes detrás', () => {
+  const ks = [...Array(18).fill('caza'), ...Array(5).fill('fragata'), 'crucero', 'crucero', 'acorazado'], l = ala(ks, 0); assert.equal(l.length, ks.length);
+  for (let i = 0; i < l.length; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(l[i][0] - l[j][0], l[i][1] - l[j][1]) > (TIPOS[ks[i]].r + TIPOS[ks[j]].r) * .85, `${ks[i]} ${i} sobre ${ks[j]} ${j}`);
+  assert.ok(l.at(-1)[0] < Math.min(...l.slice(0, 18).map(p => p[0]))); assert.ok(Math.abs(l.reduce((s, p) => s + p[0], 0)) < 1e-6); assert.equal(ala(['as'], 1).length, 1);
+});
+test('por salto llega media flota de cada bando, con aviso, y nadie salta sin su nave capital', () => {
+  const m = crea({ semilla: 3 }); m.cred = [0, 0]; m.auto = false; m.ola = 1e9; m.t = m.salto - 5; corre(m, 1.5); assert.match(m.radio.map(r => r.txt).join(), /salto/); const n = [0, 1].map(b => tropa(m, b, 'o')); corre(m, 6); for (const b of [0, 1]) assert.ok(tropa(m, b, 'o') > n[b] + 12, `bando ${b}: ${tropa(m, b, 'o') - n[b]}`); assert.ok(viva(m, 0, 'acorazado') && viva(m, 1, 'acorazado')); assert.ok(m.salto > m.t + SALTO - 10);
+  const s = crea(); s.cred = [-1e6, -1e6]; s.u = s.u.filter(u => !(u.k === 'capital' && u.b)); s.t = s.salto; const a = tropa(s, 1, 'o'); corre(s, 4); assert.ok(tropa(s, 1, 'o') <= a);
+  const l = crea(); salta(l, 0, 1600, 1000, Array(900).fill('caza')); corre(l, .1); assert.ok(l.llegan.length + tropa(l, 0, 'o') < 140);
+});
+test('ofensiva: todas las escuadras a la vez, más daño un rato y después a esperar', () => {
+  const m = crea(); assert.match(orden(m, 0, { t: 'ofensiva' }), /reorganizan/); m.t = 91; assert.equal(orden(m, 0, { t: 'ofensiva' }), ''); assert.ok(mias(m, 'o').concat(mias(m, 't')).every(u => u.ord === 'atacar' && u.dx !== null)); assert.ok(enFuria(m, 0) && !enFuria(m, 1)); assert.match(orden(m, 0, { t: 'ofensiva' }), /reorganizan/); assert.equal(foto(m).ofe[0], FURIA.espera); m.t += FURIA.dura; assert.ok(!enFuria(m, 0));
+});
+const solo = (k, b, x, y) => { const m = crea(); m.cred = [-1e6, -1e6]; m.salto = m.prox = m.ola = 1e9; m.u = m.u.filter(u => !TIPOS[u.k].v); const pon = (k, b, x, y) => { const u = { ...m.u[0], id: m.id++, k, b, f: 'o', x, y, hx: x, hy: y, e: 0, vida: TIPOS[k].vida, dx: null }; m.u.push(u); return u; }; return { m, u: pon(k, b, x, y), pon }; };
+test('el acorazado apunta, avisa y su rayo cruza la línea; el PEM lo para y esquivar salva', () => {
+  const prueba = que => { const { m, pon } = solo('acorazado', 1, 1850, 1700), us = Array.from({ length: 9 }, (_, i) => pon('caza', 0, 1350 - i * 40, 1700)); us.forEach(u => { u.ord = 'defender'; }); m.ener[0] = 100; mira(m); for (let i = 0; i < 60 && !foto(m).car; i++) paso(m); assert.equal(foto(m).car[5], 1); assert.match(m.radio.map(r => r.txt).join(), /apunta el rayo/); if (que === 'pem') orden(m, 0, { t: 'poder', k: 'pem', f: 'o', x: 1850, y: 1700 }); if (que === 'esquiva') assert.equal(orden(m, 0, { t: 'esquivar' }), ''); for (let i = 0; i < (RAYO.apunta + .1) / PASO; i++) paso(m); return [us.filter(u => u.vida <= 0).length, m.sucesos.some(s => s.k === 'rayo')]; };
+  const [n, si] = prueba(''); assert.ok(si && n >= 7, 'caen ' + n); assert.equal(prueba('pem')[1], false); assert.ok(prueba('esquiva')[0] <= 2);
+});
+test('el portanaves suelta cazas hasta un tope y el kamikaze se estrella y es solo del Coro', () => {
+  const a = solo('portanaves', 0, 1000, 1700); a.pon('hospital', 1, 1450, 1700).vida = 1e6; mira(a.m); corre(a.m, 60); const n = a.m.u.filter(u => u.k === 'caza' && !u.b).length; assert.ok(n >= 6 && n <= 9, 'cazas ' + n);
+  const k = solo('kami', 1, 1300, 1700), v = k.pon('crucero', 0, 1100, 1700); v.pem = 9; mira(k.m); corre(k.m, 3); assert.ok(k.u.vida <= 0 && v.vida < TIPOS.crucero.vida); const m = crea(); m.cred[0] = 1e4; assert.match(orden(m, 0, { t: 'producir', k: 'kami' }), /no se fabrica/);
+});
+test('la nave capital se rompe por partes y su onda expansiva alcanza a los de cerca', () => {
+  const m = crea(), c = viva(m, 1, 'capital'); m.cred = [-1e6, -1e6]; assert.equal(tramo(c), 0); const golpe = v => { c.vida = v; m.misiles.push({ b: 0, f: 'o', x: c.x, y: c.y, r: 200, t: 0 }); paso(m); }; golpe(TIPOS.capital.vida * 2 / 3 + 9); golpe(TIPOS.capital.vida / 3 + 9); assert.deepEqual(m.sucesos.filter(s => s.k === 'rompe').map(s => s.n), [1, 2]); assert.equal(tramo(c), 2);
+  const u = mias(m, 'o').find(u => u.k === 'fragata'); u.x = c.x - 300; u.y = c.y; golpe(1); const x = u.x; paso(m); assert.ok(u.x < x - 50 && u.vida < TIPOS.fragata.vida);
 });
 test('misma semilla, misma batalla; sin números rotos', () => {
   const a = crea({ semilla: 5 }), b = crea({ semilla: 5 }); corre(a, 90); corre(b, 90); assert.equal(JSON.stringify(a), JSON.stringify(b)); assert.ok(a.u.every(u => Number.isFinite(u.x + u.y + u.vida + u.a)));
