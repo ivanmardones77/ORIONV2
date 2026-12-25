@@ -24044,6 +24044,9 @@ function v180Creditos(fin){const q=v131Ending(),sp=v91EnsureSave().mission07?.fa
 function v182Ecos(){try{localStorage.setItem(V71_SAVE_KEY,JSON.stringify(v71Save));}catch(_){}location.href='https://ivanmardones77.github.io/ORION-ECOS/';}
 const v182Menu=v119RenderMenu;
 v119RenderMenu=function(){v182Menu();const n=v119Page==='home'&&document.querySelector('#v119Menu nav');if(!n)return;const b=document.createElement('button');b.type='button';b.className='eco';b.innerHTML='<strong>DLC · Ecos</strong><small>'+(v91EnsureSave().mission08?.completions>0?'Te llaman con tu voz':'Después del final')+'</small>';b.onclick=ev=>{ev.stopPropagation();v182Ecos();};n.appendChild(b);};
+/* DLC «Alto Mando»: vive en mando/, con sus propias partidas */
+const v183Menu=v119RenderMenu;
+v119RenderMenu=function(){v183Menu();const n=v119Page==='home'&&document.querySelector('#v119Menu nav');if(!n)return;const b=document.createElement('button');b.type='button';b.className='eco';b.innerHTML='<strong>DLC · Alto Mando</strong><small>Mandas desde el móvil</small>';b.onclick=ev=>{ev.stopPropagation();location.href='mando/';};n.appendChild(b);};
 if(!V119_TEST&&v119Page==='home')v119RenderMenu();
 /* el tema principal suena en los créditos */
 const v180Ctx=v83Context;v83Context=function(){const e=document.getElementById('orionFin');return e&&!e.hidden?'title':v180Ctx();};
@@ -27969,7 +27972,7 @@ body[data-quality="medium"] *,body[data-quality="low"] *{backdrop-filter:none!im
 @media(max-width:720px) and (orientation:portrait){#v119Menu{background:linear-gradient(0deg,rgba(5,8,19,.97) 34%,rgba(5,8,19,.2) 72%,rgba(5,8,19,.5)),var(--key) 46% 0/auto 74% no-repeat #050813}
  .v119Grid article{flex-direction:row}.v119Grid i{width:104px;height:auto;flex:none}.v119Logo h1{font-size:25vw}#v119Menu footer span{margin-left:0;width:100%}}
 @media(orientation:landscape) and (max-height:520px){#v119Menu .in{padding-top:14px;padding-bottom:10px}.v119Logo{padding-bottom:8px}.v119Logo h1{font-size:62px}.v119Logo span{font-size:13px}
- #v119Menu nav{grid-template-columns:repeat(6,1fr);width:min(700px,100%);gap:7px}#v119Menu nav button{grid-column:span 2}#v119Menu nav button:nth-child(-n+2){grid-column:span 3}#v119Menu nav button,#v119Menu nav .go{padding:8px 14px;min-height:50px}#v119Menu nav .go strong{font-size:18px}#v119Menu nav strong{font-size:16px}#v119Menu footer{margin-top:6px}}
+ #v119Menu nav{grid-template-columns:repeat(3,1fr);width:min(700px,100%);gap:7px}#v119Menu nav button,#v119Menu nav .go{padding:8px 14px;min-height:50px}#v119Menu nav .go strong{font-size:18px}#v119Menu nav strong{font-size:16px}#v119Menu footer{margin-top:6px}}
 /* tarjetas */
 .v119Layer{position:fixed;inset:0;z-index:215;display:grid;place-items:center;padding:14px;overflow:auto;color:#f4ecdc;font-family:OrionUI,Arial,Helvetica,sans-serif}
 .v119Layer[hidden]{display:none!important}.v119Layer.dim{background:rgba(4,7,17,.8)}

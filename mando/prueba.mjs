@@ -1,0 +1,21 @@
+// Partidas automáticas para equilibrar: node mando/prueba.mjs [dificultad 0-2]
+// «mira»: el comandante no hace nada. «manda»: usa misil, PEM, suministros y torres, y lanza el asalto cuando cae el escudo.
+import { crea, paso, orden, TIPOS, blindada } from './sim.js';
+const T0 = Date.now(), difs = process.argv[2] ? [+process.argv[2]] : [0, 1, 2];
+function juega(dif, semilla, manda) {
+  const m = crea({ dif, semilla });
+  while (!m.fin && m.t < 1800) {
+    paso(m); m.sucesos.length = m.radio.length = 0; if (m.n % 90 || !manda) continue;
+    for (const f of ['o', 't']) {
+      const cerca = (l, z) => l.filter(u => Math.hypot(u.x - z.x, u.y - z.y) < 200).length, gordo = l => l.sort((a, b) => cerca(l, b) - cerca(l, a))[0];
+      const mal = m.u.filter(u => u.b && u.f === f && u.ve && !blindada(m, u)), z = gordo(mal), rotos = m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v && u.vida < TIPOS[u.k].vida * .5), y = gordo(rotos);
+      if (z && cerca(mal, z) > 2) for (const k of ['misil', 'pem']) orden(m, 0, { t: 'poder', k, f, x: z.x, y: z.y });
+      if (y && cerca(rotos, y) > 2) orden(m, 0, { t: 'poder', k: 'suministro', f, x: y.x, y: y.y });
+      const casa = m.u.find(u => u.b && u.k === (f === 'o' ? 'capital' : 'base')), us = m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v);
+      if (casa && !blindada(m, casa) && us.length > 11) orden(m, 0, { t: 'atacar', f, ids: us.map(u => u.id), x: casa.x, y: casa.y });
+      const p = m.p.find(p => p.f === f && !p.b && !m.u.some(u => u.k === 'torre' && u.f === f && Math.hypot(u.x - p.x, u.y - p.y) < 300)); if (p && m.cred[0] > 450) orden(m, 0, { t: 'torre', f, x: p.x - 120, y: p.y + 100 });
+    }
+  }
+  return `${(m.fin || 'tablas').slice(0, 3)} ${(m.t / 60).toFixed(0).padStart(2)}m`;
+}
+for (const dif of difs) for (const manda of [false, true]) { const r = []; for (let s = 1; s <= 8 && Date.now() - T0 < 40e3; s++) r.push(juega(dif, s, manda)); console.log('dif', dif, manda ? 'manda' : 'mira ', r.join('  ')); }

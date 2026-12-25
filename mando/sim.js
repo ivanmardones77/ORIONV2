@@ -1,0 +1,285 @@
+// Simulación de Alto Mando. No dibuja ni sabe de red. Una IA lleva cada ejército; el comandante manda por orden() y su orden pesa más que la IA.
+export const ANCHO = 3200, ALTO = 2000, PASO = 1 / 30, TOPE = 36, VISTA = 430; // VISTA: lo que ve un punto capturado
+export const FRENTES = ['o', 't']; // órbita y tierra
+export const ESCUADRAS = { o: ['Alfa', 'Bravo'], t: ['Charlie', 'Delta'] };
+
+// c coste · t segundos de fábrica · v velocidad · alc alcance · d daño · cad segundos entre disparos · r radio · vis visión · gana: tipo al que hace el doble
+export const TIPOS = {
+  caza: { n: 'Caza', f: 'o', c: 100, t: 5, vida: 110, v: 170, alc: 190, d: 9, cad: .45, r: 24, vis: 480, gana: 'crucero', p: 'Rápido. Gana al crucero' },
+  fragata: { n: 'Fragata', f: 'o', c: 220, t: 9, vida: 330, v: 95, alc: 260, d: 20, cad: .7, r: 38, vis: 440, gana: 'caza', p: 'Antiaérea. Gana al caza' },
+  crucero: { n: 'Crucero', f: 'o', c: 450, t: 15, vida: 850, v: 55, alc: 380, d: 62, cad: 1.7, r: 62, vis: 460, gana: 'fragata', p: 'Lento y duro. Gana a la fragata' },
+  hospital: { n: 'Nave médica', f: 'o', c: 200, t: 9, vida: 260, v: 100, alc: 240, cura: 20, r: 38, vis: 380, p: 'Repara naves cercanas' },
+  as: { n: 'ORION', f: 'o', c: 600, t: 20, vida: 700, v: 190, alc: 240, d: 30, cad: .35, r: 30, vis: 560, unico: true, p: 'Tu nave. Solo una' },
+  dron: { n: 'Dron', f: 't', c: 80, t: 4, vida: 90, v: 160, alc: 170, d: 8, cad: .45, r: 22, vis: 500, gana: 'artilleria', p: 'Explora. Gana a la artillería' },
+  tanque: { n: 'Tanque', f: 't', c: 200, t: 8, vida: 380, v: 80, alc: 230, d: 26, cad: .9, r: 32, vis: 400, gana: 'dron', p: 'Aguanta. Gana al dron' },
+  artilleria: { n: 'Artillería', f: 't', c: 320, t: 12, vida: 190, v: 55, alc: 520, d: 60, cad: 2.4, r: 34, vis: 380, gana: 'tanque', area: 80, p: 'Lejos y en área. Gana al tanque' },
+  reparador: { n: 'Reparador', f: 't', c: 180, t: 8, vida: 220, v: 90, alc: 200, cura: 18, r: 32, vis: 360, p: 'Repara vehículos cercanos' },
+  mecha: { n: 'Mecha', f: 't', c: 600, t: 20, vida: 1100, v: 95, alc: 250, d: 48, cad: .7, r: 36, vis: 460, unico: true, p: 'ORION a pie. Solo uno' },
+  torre: { n: 'Torre', c: 300, vida: 600, v: 0, alc: 370, d: 34, cad: .8, r: 42, vis: 460, p: 'Junto a tu base o a un punto tuyo' },
+  capital: { n: 'Estación Céfiro', f: 'o', vida: 5200, v: 0, alc: 420, d: 45, cad: .9, r: 130, vis: 620 },
+  base: { n: 'Base', f: 't', vida: 4200, v: 0, alc: 400, d: 40, cad: .9, r: 120, vis: 620 },
+};
+export const PODERES = {
+  escaner: { n: 'Escáner', c: 20, r: 620, espera: 10, p: 'Ve a través de la niebla 12 s' },
+  suministro: { n: 'Suministros', c: 30, r: 260, espera: 12, p: 'Repara la mitad de la vida' },
+  pem: { n: 'PEM', c: 40, r: 280, espera: 20, p: 'Apaga al enemigo 7 s' },
+  misil: { n: 'Misil orbital', c: 60, r: 210, espera: 30, orbita: true, p: 'Cae en 4 s y da a todos. Pide un punto en órbita' },
+};
+export const SITIOS = {
+  o: { casas: [[360, 1000], [2840, 1000]], puntos: [[1250, 380], [1600, 1000], [1950, 1620]], rocas: [[800, 520, 90], [1180, 940, 80], [900, 1500, 110], [1580, 620, 70], [1500, 1700, 80]] },
+  t: { casas: [[380, 1600], [2820, 400]], puntos: [[820, 640], [1600, 1000], [2380, 1360]], rocas: [[900, 1180, 100], [1230, 760, 85], [1300, 1500, 110], [420, 1020, 80], [1700, 420, 90], [1360, 1130, 60]] },
+};
+for (const f of FRENTES) SITIOS[f].rocas = SITIOS[f].rocas.flatMap(([x, y, r]) => [[x, y, r], [ANCHO - x, ALTO - y, r]]); // mapa simétrico: nadie sale con ventaja
+
+const lejos = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+const entre = (v, a, b) => Math.max(a, Math.min(b, v));
+const azar = m => { m.s = (m.s + 0x6D2B79F5) | 0; let t = Math.imul(m.s ^ (m.s >>> 15), 1 | m.s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+export const viva = (m, b, k) => m.u.find(u => u.b === b && u.k === k);
+export const puntosDe = (m, b, f) => m.p.filter(p => p.b === b && (!f || p.f === f)).length;
+export const ingreso = (m, b) => (7 + 4 * puntosDe(m, b)) * (b ? [.85, 1.1, 1.35][m.dif] : 1);
+export const tropa = (m, b, f) => m.u.filter(u => u.b === b && u.f === f && TIPOS[u.k].v).length;
+
+const menor = (m, b, f) => { const n = [0, 0]; for (const u of m.u) if (u.b === b && u.f === f && TIPOS[u.k].v) n[u.e]++; return n[1] < n[0] ? 1 : 0; }; // la escuadra con menos gente
+
+function nace(m, b, k, f, x, y, e = 0) {
+  const u = { id: m.id++, k, b, f, x, y, a: b ? Math.PI : 0, vida: TIPOS[k].vida, rec: 0, pem: 0, e, ve: false, dx: null, dy: 0, blanco: 0, huye: false, anda: false, ord: '', hx: 0, hy: 0, lim: 0 }; // ord: '' la lleva la IA · 'atacar' hasta limpiar la zona · 'defender' hasta nueva orden
+  m.u.push(u); return u;
+}
+
+export function crea({ dif = 1, semilla = 1 } = {}) {
+  const m = { t: 0, n: 0, s: semilla | 0, dif: entre(dif | 0, 0, 2), id: 1, u: [], balas: [], misiles: [], ojos: [], sucesos: [], radio: [], fin: null,
+    cred: [500, 500], ener: [40, 20], cola: [{ o: [], t: [] }, { o: [], t: [] }], espera: [{}, {}], ia: [{ quiere: {} }, { quiere: {}, poder: 70 }], auto: true, alarma: -99,
+    p: FRENTES.flatMap(f => SITIOS[f].puntos.map(([x, y], i) => ({ f, x, y, i, cap: 0, b: -1 }))) };
+  for (const b of [0, 1]) {
+    const s = b ? -1 : 1;
+    for (const f of FRENTES) {
+      const [x, y] = SITIOS[f].casas[b]; nace(m, b, f === 'o' ? 'capital' : 'base', f, x, y);
+      nace(m, b, 'torre', f, x + 260 * s, y - (f === 'o' ? 170 : 190) * s);
+      (f === 'o' ? ['caza', 'caza', 'fragata', 'fragata', 'caza', 'caza'] : ['dron', 'dron', 'tanque', 'tanque', 'tanque', 'tanque']).forEach((k, i) => nace(m, b, k, f, x + 230 * s, y + (i * 74 - 90) * s, i % 2));
+    }
+  }
+  mira(m); return m;
+}
+
+const habla = (m, q, txt, tono = '') => m.radio.push({ q, txt, tono });
+
+const plazo = (m, u) => m.t + Math.hypot(u.dx - u.x, u.dy - u.y) / TIPOS[u.k].v * 1.5 + 4; // si el destino cae dentro de una torre o una roca no se llega nunca: se da por buena la marcha
+function manda(m, us, x, y, ord, huye = false) {
+  const c = Math.ceil(Math.sqrt(us.length)), h = 74;
+  us.forEach((u, i) => { u.dx = u.hx = entre(x + (i % c - (c - 1) / 2) * h, 40, ANCHO - 40); u.dy = u.hy = entre(y + ((i / c | 0) - (Math.ceil(us.length / c) - 1) / 2) * h, 40, ALTO - 40); u.ord = ord; u.huye = huye; u.lim = plazo(m, u); });
+}
+
+/* ---------- órdenes ----------
+   Única puerta de entrada. Lo que llega del móvil no es de fiar: aquí se comprueba todo. Devuelve '' o el motivo del rechazo. */
+export function orden(m, b, o) {
+  if (m.fin) return 'La batalla ha terminado';
+  if (!o || typeof o !== 'object') return 'Orden no válida';
+  const mias = () => { const s = new Set(Array.isArray(o.ids) ? o.ids.slice(0, 200) : []); return m.u.filter(u => u.b === b && TIPOS[u.k].v && s.has(u.id)); };
+  const hay = (T, k) => typeof k === 'string' && Object.hasOwn(T, k);
+  const sitio = FRENTES.includes(o.f) && Number.isFinite(o.x) && Number.isFinite(o.y);
+  const x = sitio ? entre(o.x, 40, ANCHO - 40) : 0, y = sitio ? entre(o.y, 40, ALTO - 40) : 0;
+  switch (o.t) {
+    case 'atacar': case 'defender': {
+      const us = sitio ? mias().filter(u => u.f === o.f) : []; if (!us.length) return 'Elige una escuadra de ese frente';
+      manda(m, us, x, y, o.t); return '';
+    }
+    case 'replegar': {
+      const us = mias(); if (!us.length) return 'Elige una escuadra';
+      for (const f of FRENTES) { const [cx, cy] = SITIOS[f].casas[b]; manda(m, us.filter(u => u.f === f), cx + (b ? -230 : 230), cy, 'defender', true); } return '';
+    }
+    case 'libre': { for (const u of mias()) { u.ord = ''; u.huye = false; } return ''; }
+    case 'auto': { m.auto = !!o.si; return ''; }
+    case 'producir': {
+      const T = hay(TIPOS, o.k) && TIPOS[o.k]; if (!T || !T.f || !T.v) return 'Eso no se fabrica';
+      const q = m.cola[b][T.f];
+      if (!viva(m, b, T.f === 'o' ? 'capital' : 'base')) return 'Sin Céfiro no hay más naves';
+      if (T.unico && (viva(m, b, o.k) || q.some(i => i.k === o.k))) return 'Solo puede haber uno';
+      if (tropa(m, b, T.f) + q.length >= TOPE) return 'Frente completo';
+      if (q.length >= 8) return 'Cola llena';
+      if (m.cred[b] < T.c) return 'Faltan créditos';
+      m.cred[b] -= T.c; q.push({ k: o.k, q: T.t, e: o.e === 0 || o.e === 1 ? o.e : -1 }); return '';
+    }
+    case 'cancelar': {
+      const T = hay(TIPOS, o.k) && TIPOS[o.k], q = T && T.f && m.cola[b][T.f], i = q ? q.findLastIndex(z => z.k === o.k) : -1; if (i < 0) return 'No está en la cola';
+      q.splice(i, 1); m.cred[b] += T.c; return '';
+    }
+    case 'torre': {
+      if (!sitio) return 'Sitio no válido';
+      const T = TIPOS.torre, casa = viva(m, b, o.f === 'o' ? 'capital' : 'base'), z = { x, y };
+      if (!(casa && lejos(casa, z) < 520) && !m.p.some(p => p.b === b && p.f === o.f && lejos(p, z) < 300)) return 'Solo junto a tu base o a un punto tuyo';
+      if (m.u.some(u => u.f === o.f && !TIPOS[u.k].v && lejos(u, z) < T.r + TIPOS[u.k].r) || SITIOS[o.f].rocas.some(([rx, ry, r]) => Math.hypot(rx - x, ry - y) < r + T.r) || m.p.some(p => p.f === o.f && lejos(p, z) < 90)) return 'Ahí no cabe';
+      if (m.cred[b] < T.c) return 'Faltan créditos';
+      m.cred[b] -= T.c; nace(m, b, 'torre', o.f, x, y); m.sucesos.push({ k: 'obra', f: o.f, x, y }); return '';
+    }
+    case 'poder': {
+      const P = hay(PODERES, o.k) && PODERES[o.k]; if (!P || !sitio) return 'Orden no válida';
+      if (P.orbita && !puntosDe(m, b, 'o')) return 'Captura antes un punto en órbita';
+      if ((m.espera[b][o.k] || 0) > m.t) return 'Recargando';
+      if (m.ener[b] < P.c) return 'Falta energía';
+      m.ener[b] -= P.c; m.espera[b][o.k] = m.t + P.espera;
+      const cerca = u => u.f === o.f && Math.hypot(u.x - x, u.y - y) < P.r + TIPOS[u.k].r * .5;
+      if (o.k === 'escaner') m.ojos.push({ b, f: o.f, x, y, r: P.r, t: 12 });
+      if (o.k === 'suministro') for (const u of m.u) if (u.b === b && cerca(u) && TIPOS[u.k].v) u.vida = Math.min(TIPOS[u.k].vida, u.vida + TIPOS[u.k].vida * .5);
+      if (o.k === 'pem') for (const u of m.u) if (u.b !== b && cerca(u)) u.pem = TIPOS[u.k].v ? 7 : 4;
+      if (o.k === 'misil') { m.misiles.push({ b, f: o.f, x, y, r: P.r, t: 4 }); if (b) habla(m, 'nilo', `Misil del Coro en camino, ${o.f === 'o' ? 'en órbita' : 'en tierra'}. Cuatro segundos. ¡Muévelos!`, 'peligro'); }
+      else m.sucesos.push({ k: o.k, f: o.f, x, y, r: P.r, b });
+      return '';
+    }
+  }
+  return 'Orden no válida';
+}
+
+export const blindada = (m, u) => u.k === 'base' && !!viva(m, u.b, 'capital');
+
+function hiere(m, u, d) {
+  if (u.vida <= 0) return;
+  if (blindada(m, u)) { m.sucesos.push({ k: 'escudo', f: u.f, x: u.x, y: u.y }); return; }
+  u.vida -= d;
+  if (!u.b && (u.k === 'base' || u.k === 'capital') && m.t - m.alarma > 25) { m.alarma = m.t; habla(m, 'kant', u.k === 'base' ? 'Nos golpean la base. Todo lo que tengas, aquí.' : 'Céfiro bajo fuego. Trae la flota a casa.', 'peligro'); }
+  if (u.vida > 0) return;
+  m.sucesos.push({ k: 'bum', f: u.f, x: u.x, y: u.y, r: TIPOS[u.k].r, u: u.k, b: u.b });
+  if (u.k === 'capital') { m.cola[u.b].o.length = 0; habla(m, u.b ? 'nilo' : 'kant', u.b ? 'Nave capital destruida. El escudo de su base ha caído. ¡A tierra!' : 'Hemos perdido Céfiro. La base ya no tiene escudo.', u.b ? 'bien' : 'peligro'); }
+  if (u.k === 'base') { m.fin = u.b ? 'victoria' : 'derrota'; m.sucesos.push({ k: 'fin' }); }
+}
+
+function mira(m) { // u.ve: si el bando contrario la ve
+  for (const u of m.u) u.ve = m.u.some(v => v.b !== u.b && v.f === u.f && lejos(u, v) < TIPOS[v.k].vis) || m.ojos.some(o => o.b !== u.b && o.f === u.f && lejos(u, o) < o.r) || m.p.some(p => p.b === 1 - u.b && p.f === u.f && lejos(u, p) < VISTA);
+}
+
+function elige(m, u, T) {
+  let mejor = null, q = Infinity;
+  for (const v of m.u) {
+    if (v === u || v.f !== u.f || v.vida <= 0) continue;
+    const d = lejos(u, v) - TIPOS[v.k].r; if (d > T.vis) continue;
+    let n = d;
+    if (T.cura) { if (v.b !== u.b || !TIPOS[v.k].v || v.vida >= TIPOS[v.k].vida) continue; }
+    else { if (v.b === u.b || !v.ve || blindada(m, v)) continue; if (T.gana === v.k) n *= .6; else if (!TIPOS[v.k].v) n *= 1.4; }
+    if (n < q) { q = n; mejor = v; }
+  }
+  return mejor;
+}
+
+function mueve(m, u, T, por) {
+  if (T.cura && u.pem <= 0 && por.get(u.blanco)) { const v = por.get(u.blanco); if (lejos(u, v) < T.alc) v.vida = Math.min(TIPOS[v.k].vida, v.vida + T.cura * PASO); }
+  if (u.pem > 0) { u.pem -= PASO; u.anda = false; return; }
+  u.rec -= PASO;
+  if ((m.n + u.id) % 9 === 0 || (u.blanco && !por.has(u.blanco))) u.blanco = elige(m, u, T)?.id || 0;
+  const ojo = por.get(u.blanco), v = ojo && lejos(u, ojo) < T.alc + TIPOS[ojo.k].r ? ojo : null, casa = u.ord === 'defender' && Math.hypot(u.x - u.hx, u.y - u.hy);
+  if (v && T.d && u.rec <= 0) {
+    u.rec = T.cad; m.balas.push({ f: u.f, b: u.b, k: u.k, x: u.x, y: u.y, o: v.id, ox: v.x, oy: v.y, d: T.d * (T.gana === v.k ? 2 : 1), v: T.area ? 420 : 900 });
+    m.sucesos.push({ k: 'tiro', f: u.f, x: u.x, y: u.y, u: u.k, b: u.b });
+  }
+  let gx = null, gy = 0; // hacia dónde
+  if (u.huye && u.dx !== null) { gx = u.dx; gy = u.dy; }
+  else if (u.dx !== null) { if (!v || T.cura) { gx = u.dx; gy = u.dy; } }
+  else if (T.v && !v && ojo && !(casa > 260)) { gx = ojo.x; gy = ojo.y; } // quien defiende no persigue lejos
+  else if (casa > 60 && !v) { gx = u.hx; gy = u.hy; }
+  else if (u.ord === 'atacar' && !v && (m.n + u.id) % 90 === 0) u.ord = ''; // zona limpia: vuelve a decidir sola
+  if (v && u.dx !== null) u.lim += PASO; // pararse a pelear no gasta plazo
+  u.anda = false;
+  if (gx !== null && T.v) {
+    const dx = gx - u.x, dy = gy - u.y, d = Math.hypot(dx, dy);
+    if (d < 14 || (u.dx !== null && m.t > u.lim)) { if (u.dx !== null) { u.hx = u.x; u.hy = u.y; } u.dx = null; u.huye = false; }
+    else { const p = Math.min(d, T.v * (u.huye ? 1.15 : 1) * PASO); u.x += dx / d * p; u.y += dy / d * p; u.anda = true; if (!v) gira(u, Math.atan2(dy, dx), 5); }
+  }
+  if (v && !T.cura) gira(u, Math.atan2(v.y - u.y, v.x - u.x), 9);
+}
+const gira = (u, a, v) => { const d = Math.atan2(Math.sin(a - u.a), Math.cos(a - u.a)); u.a += entre(d, -v * PASO, v * PASO); };
+
+function separa(m) {
+  for (let i = 0; i < m.u.length; i++) {
+    const u = m.u[i], T = TIPOS[u.k]; if (!T.v) continue;
+    for (let j = 0; j < m.u.length; j++) {
+      const w = m.u[j], fijo = !TIPOS[w.k].v; if (w.f !== u.f || j === i || (!fijo && j < i)) continue;
+      const min = (T.r + TIPOS[w.k].r) * (fijo ? 1 : .85), dx = u.x - w.x, dy = u.y - w.y, d = Math.hypot(dx, dy) || .01; if (d >= min) continue;
+      const e = (min - d) * (fijo ? 1 : .25), nx = dx / d, ny = dy / d;
+      u.x += (nx - (fijo ? ny * .4 : 0)) * e; u.y += (ny + (fijo ? nx * .4 : 0)) * e; // el empujón lateral evita quedarse clavado de frente
+      if (!fijo) { w.x -= nx * e; w.y -= ny * e; }
+    }
+    // shortcut: rocas redondas y sueltas que se rodean resbalando; si algún día hay muros o pasillos, hará falta buscar caminos
+    for (const [x, y, r] of SITIOS[u.f].rocas) { const dx = u.x - x, dy = u.y - y, d = Math.hypot(dx, dy) || .01, min = r + T.r * .8; if (d < min) { const e = min - d; u.x += (dx / d - dy / d * .6) * e; u.y += (dy / d + dx / d * .6) * e; } }
+    u.x = entre(u.x, 30, ANCHO - 30); u.y = entre(u.y, 30, ALTO - 30);
+  }
+}
+
+export function paso(m) {
+  if (m.fin) return;
+  m.t += PASO; m.n++;
+  for (const b of [0, 1]) {
+    m.cred[b] += ingreso(m, b) * PASO; m.ener[b] = Math.min(100, m.ener[b] + (1 + .4 * puntosDe(m, b, 'o')) * PASO);
+    for (const f of FRENTES) {
+      const q = m.cola[b][f], c = q[0]; if (!c || (c.q -= PASO) > 0) continue;
+      q.shift(); const [x, y] = SITIOS[f].casas[b], s = b ? -1 : 1, u = nace(m, b, c.k, f, x + 150 * s, y + (azar(m) - .5) * 120, c.e < 0 ? menor(m, b, f) : c.e);
+      u.dx = x + (270 + azar(m) * 60) * s; u.dy = y + (azar(m) - .5) * 320; u.lim = plazo(m, u); if (!b) m.sucesos.push({ k: 'listo', u: c.k });
+    }
+  }
+  const por = new Map(m.u.map(u => [u.id, u]));
+  for (const u of m.u) mueve(m, u, TIPOS[u.k], por);
+  separa(m);
+  for (const b of m.balas) {
+    const o = por.get(b.o); if (o?.vida > 0) { b.ox = o.x; b.oy = o.y; }
+    const dx = b.ox - b.x, dy = b.oy - b.y, d = Math.hypot(dx, dy), p = b.v * PASO;
+    if (d > p + 6) { b.x += dx / d * p; b.y += dy / d * p; continue; }
+    b.fuera = true; m.sucesos.push({ k: 'da', f: b.f, x: b.ox, y: b.oy, b: b.b, area: TIPOS[b.k].area });
+    if (o) hiere(m, o, b.d);
+    if (TIPOS[b.k].area) for (const u of m.u) if (u !== o && u.b !== b.b && u.f === b.f && Math.hypot(u.x - b.ox, u.y - b.oy) < TIPOS[b.k].area) hiere(m, u, b.d * .5);
+  }
+  m.balas = m.balas.filter(b => !b.fuera);
+  for (const z of m.misiles) if ((z.t -= PASO) <= 0) {
+    m.sucesos.push({ k: 'misil', f: z.f, x: z.x, y: z.y, r: z.r });
+    for (const u of m.u) { const d = lejos(u, z) - TIPOS[u.k].r * .5; if (u.f === z.f && d < z.r) hiere(m, u, 460 * (1 - .5 * Math.max(0, d) / z.r)); }
+  }
+  m.misiles = m.misiles.filter(z => z.t > 0);
+  for (const o of m.ojos) o.t -= PASO; m.ojos = m.ojos.filter(o => o.t > 0);
+  m.u = m.u.filter(u => u.vida > 0);
+  for (const p of m.p) {
+    const n = [0, 0]; for (const u of m.u) if (u.f === p.f && TIPOS[u.k].v && lejos(u, p) < 190) n[u.b]++;
+    if (!n[0] === !n[1]) continue; // vacío o en disputa
+    const s = n[0] ? 1 : -1; p.cap = entre(p.cap + s * PASO * Math.min(3, n[0] + n[1]) / 12, -1, 1);
+    const b = p.cap >= 1 ? 0 : p.cap <= -1 ? 1 : p.b === 0 && p.cap <= 0 || p.b === 1 && p.cap >= 0 ? -1 : p.b;
+    if (b !== p.b) { const de = p.b; p.b = b; m.sucesos.push({ k: 'punto', f: p.f, x: p.x, y: p.y, b }); const s = p.f === 'o' ? 'en órbita' : 'en tierra'; if (b === 0) habla(m, 'nilo', `Punto asegurado ${s}. Suben los ingresos.`, 'bien'); else if (de === 0) habla(m, 'sora', `Perdemos un punto ${s}.`, 'peligro'); }
+  }
+  if (m.n % 6 === 0) mira(m);
+  if (m.n % 45 === 0) { ia(m, 0); ia(m, 1); }
+}
+
+/* ---------- los dos ejércitos ----------
+   La misma IA lleva las escuadras de ambos bandos, con las mismas reglas y la misma orden(). Solo toca unidades sin orden del comandante.
+   Torres y poderes son del comandante: los nuestros los decide el jugador; los del Coro, el final de esta función. La IA no sufre la niebla. */
+function ia(m, b) {
+  const s = m.ia[b], mios = m.u.filter(u => u.b === b), rival = m.u.filter(u => u.b !== b);
+  for (const f of FRENTES) {
+    const ks = Object.keys(TIPOS).filter(k => TIPOS[k].f === f && TIPOS[k].v && !TIPOS[k].cura), casaK = f === 'o' ? 'capital' : 'base';
+    if (b || m.auto) {
+      if (!s.quiere[f]) { // responde a lo que más tiene el rival, o improvisa
+        const cuenta = k => rival.filter(u => u.k === k).length, top = ks.filter(k => !TIPOS[k].unico).sort((x, y) => cuenta(y) - cuenta(x))[0];
+        s.quiere[f] = b && m.t > 240 && azar(m) < .12 ? ks.find(k => TIPOS[k].unico) : azar(m) < .5 ? ks.find(k => TIPOS[k].gana === top) : ks.filter(k => !TIPOS[k].unico)[azar(m) * 3 | 0];
+      }
+      const r = m.cola[b][f].length ? 'espera' : orden(m, b, { t: 'producir', k: s.quiere[f] }); if (r !== 'espera' && r !== 'Faltan créditos') s.quiere[f] = null;
+    }
+    const casa = mios.find(u => u.k === casaK), meta = rival.find(u => u.k === casaK);
+    for (const e of [0, 1]) {
+      const libres = mios.filter(u => u.f === f && u.e === e && TIPOS[u.k].v && !u.ord && u.dx === null && !u.blanco); if (!libres.length) continue;
+      const ve = (x, y) => { manda(m, libres, x, y, ''); }, intruso = casa && rival.find(u => u.f === f && lejos(u, casa) < 700);
+      if (intruso) { ve(intruso.x, intruso.y); continue; }
+      if (libres.length < Math.min(5, 2 + m.t / 180)) continue;
+      const pts = m.p.filter(p => p.f === f && p.b !== b).sort((x, y) => lejos(x, libres[0]) - lejos(y, libres[0])), asalta = meta && !blindada(m, meta) && (!pts.length || libres.length > 5);
+      const z = asalta ? meta : pts[e] || pts[0] || m.p.filter(p => p.f === f)[azar(m) * 3 | 0]; ve(z.x, z.y);
+    }
+  }
+  if (!b) return;
+  if (m.cred[1] > 600) { const p = m.p.find(p => p.b === 1 && !mios.some(u => u.k === 'torre' && u.f === p.f && lejos(u, p) < 300)); if (p) orden(m, 1, { t: 'torre', f: p.f, x: p.x + 130, y: p.y - 90 }); }
+  if (m.t < s.poder) return;
+  const vale = u => rival.filter(v => v.f === u.f && TIPOS[v.k].v && lejos(u, v) < 200).length, gordo = rival.filter(u => TIPOS[u.k].v).sort((x, y) => vale(y) - vale(x))[0];
+  if (gordo && vale(gordo) >= 4 && !orden(m, 1, { t: 'poder', k: azar(m) < .7 ? 'misil' : 'pem', f: gordo.f, x: gordo.x, y: gordo.y })) s.poder = m.t + [80, 55, 38][m.dif];
+}
+
+/* Lo que ve el móvil: solo lo propio y lo descubierto */
+export function foto(m) {
+  const R = Math.round;
+  return { t: R(m.t), cr: R(m.cred[0]), en: R(m.ener[0]), ing: R(ingreso(m, 0)), fin: m.fin, auto: m.auto,
+    esp: Object.fromEntries(Object.keys(PODERES).map(k => [k, Math.max(0, Math.ceil((m.espera[0][k] || 0) - m.t))])),
+    cola: Object.fromEntries(FRENTES.map(f => [f, m.cola[0][f].map(c => [c.k, R(100 - c.q / TIPOS[c.k].t * 100)])])),
+    u: m.u.filter(u => !u.b || u.ve).map(u => [u.id, u.k, u.b, u.f, R(u.x), R(u.y), R(u.vida / TIPOS[u.k].vida * 100), u.e, blindada(m, u) ? 1 : 0, u.b ? '' : u.ord]),
+    p: m.p.map(p => [p.f, p.x, p.y, p.b, R(p.cap * 100)]), ojos: m.ojos.filter(o => !o.b).map(o => [o.f, R(o.x), R(o.y), o.r]), mis: m.misiles.map(z => [z.f, R(z.x), R(z.y), z.r, z.t, z.b]) };
+}
