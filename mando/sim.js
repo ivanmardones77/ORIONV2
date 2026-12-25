@@ -80,6 +80,19 @@ function oleada(m) {
   if (m.t < m.ola || enAsalto(m, 0) || enAsalto(m, 1)) return; m.ola = m.t + OLA; const r = REFUERZO[m.dif], mas = (++m.olas * r | 0) - ((m.olas - 1) * r | 0);
   for (const f of FRENTES) { const z = disputado(m, f, 6); for (const b of [0, 1]) if (viva(m, b, f === 'o' ? 'capital' : 'base') && tropa(m, b, f) < TOPE - 3 && m.cred[b] >= 0) manda(m, peloton(m, b, f, f === 'o' ? 'caza' : m.olas % 2 ? 'dron' : 'tanque', menor(m, b, f), b ? mas : 0), z.x + (b ? 90 : -90), z.y, ''); } // en números rojos no hay oleadas: solo pasa en las pruebas
 }
+// Duelo de ases, uno por batalla. m.duelo: 0 el As aún no ha salido · 1 busca a ORION · 2 se han encontrado y quien dibuja pone el vídeo · 3 resuelto. Si nadie lo resuelve, los dos siguen peleando
+const DUELO = [130, 110, 90];
+function acecha(m) {
+  const a = viva(m, 0, 'as'), sale = !m.duelo && m.t > DUELO[m.dif] && a && viva(m, 1, 'capital') && !enAsalto(m, 0) && !enAsalto(m, 1);
+  if (sale) { const [x, y] = terreno(m).o.casas[1]; if (!viva(m, 1, 'as')) nace(m, 1, 'as', 'o', x - 330, y); m.duelo = 1; habla(m, 'nilo', 'Su As ha despegado. Viene a por ORION.', 'aviso'); }
+  if (m.duelo !== 1) return; const b = viva(m, 1, 'as'); if (!b) { m.duelo = 3; return; } if (b.pem > 0 || b.carga) return;
+  if (!a) { b.huye = false; return; } // sin ORION, pelea como los demás hasta que ella vuelva
+  if (b.ve && !a.carga && lejos(a, b) < 420) { m.duelo = 2; b.huye = false; b.dx = null; m.sucesos.push({ k: 'duelo', f: 'o', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }); } else manda(m, [b], a.x, a.y, '', true);
+}
+export function duelo(m, gana) { // gana: true cae su As, false cae ORION, null nadie
+  if (m.duelo !== 2 || m.fin) return; m.duelo = 3; const u = gana === null ? null : viva(m, gana ? 1 : 0, 'as'); if (!u) return;
+  u.carga = null; hiere(m, u, u.vida, gana ? 'as' : ''); if (gana) habla(m, 'sora', 'ORION gana el duelo. Su As ya no vuela.', 'bien', 3);
+}
 // lo que la cámara tiene que enseñar: el mayor choque entre los nuestros y los enemigos a la vista, con los dos dentro. desde: lo que ya enseña, para no ir saltando
 export function choque(m, f, desde) {
   const a = m.u.filter(u => u.f === f && !u.b), b = m.u.filter(u => u.f === f && u.b && u.ve), med = l => [l.reduce((s, u) => s + u.x, 0) / l.length, l.reduce((s, u) => s + u.y, 0) / l.length]; let r = null, q = 0;
@@ -106,7 +119,7 @@ export const territorio = (f, m) => linea([...terreno(m)[f].casas.map(([x, y], b
 
 export function crea({ dif = 1, semilla = 1, mapa = 0 } = {}) {
   const m = { mapa: entre(mapa | 0, 0, MAPAS.length - 1), t: 0, n: 0, s: semilla | 0, dif: entre(dif | 0, 0, 2), id: 1, u: [], balas: [], misiles: [], ojos: [], sucesos: [], radio: [], fin: null,
-    cred: [500, 500], ener: [40, 20], cola: [{ o: [], t: [] }, { o: [], t: [] }], espera: [{}, {}], ia: [{ quiere: {} }, { quiere: {}, poder: 70 }], auto: true, alarma: -99, asalto: null, marca: [null, null], vuelve: 0, ev: null, prox: 95, ola: 14, olas: 0, era: '', vet: { o0: { n: 0, g: 0 }, o1: { n: 0, g: 0 }, t0: { n: 0, g: 0 }, t1: { n: 0, g: 0 } }, hitos: { misil: 0, orion: 0, caida: 0, combo: 0, esquivos: 0, esc: { o0: 0, o1: 0, t0: 0, t1: 0 } } };
+    cred: [500, 500], ener: [40, 20], cola: [{ o: [], t: [] }, { o: [], t: [] }], espera: [{}, {}], ia: [{ quiere: {} }, { quiere: {}, poder: 70 }], auto: true, alarma: -99, asalto: null, marca: [null, null], vuelve: 0, duelo: 0, ev: null, prox: 95, ola: 14, olas: 0, era: '', vet: { o0: { n: 0, g: 0 }, o1: { n: 0, g: 0 }, t0: { n: 0, g: 0 }, t1: { n: 0, g: 0 } }, hitos: { misil: 0, orion: 0, caida: 0, combo: 0, esquivos: 0, esc: { o0: 0, o1: 0, t0: 0, t1: 0 } } };
   m.p = FRENTES.flatMap(f => terreno(m)[f].puntos.map(([x, y, rol]) => ({ f, x, y, rol, cap: 0, b: -1 })));
   for (const b of [0, 1]) {
     const s = b ? -1 : 1;
@@ -427,7 +440,7 @@ export function paso(m) {
     const b = p.cap >= 1 ? 0 : p.cap <= -1 ? 1 : p.b === 0 && p.cap <= 0 || p.b === 1 && p.cap >= 0 ? -1 : p.b;
     if (b !== p.b) { const de = p.b; p.b = b; m.sucesos.push({ k: 'punto', f: p.f, x: p.x, y: p.y, b }); if (b === 0) habla(m, 'nilo', ROLES[p.rol].si, 'bien'); else if (de === 0) habla(m, 'sora', ROLES[p.rol].no, 'aviso'); }
   }
-  if (m.n % 6 === 0) mira(m);
+  if (m.n % 6 === 0) { mira(m); acecha(m); }
   if (m.n % 45 === 0) { ia(m, 0); ia(m, 1); }
 }
 
@@ -473,7 +486,7 @@ function comandante(m, s, mios, rival) {
       if (!orden(m, 1, { t: 'poder', k: silo && azar(m) < .8 ? 'misil' : 'pem', f: gordo.f, x: gordo.x, y: gordo.y, combo: combo && m.ener[1] >= 100 })) s.poder = m.t + [80, 55, 38][m.dif];
     }
   }
-  if (as && !as.carga && as.pem <= 0 && m.t > (s.carga || 0)) {
+  if (as && m.duelo !== 1 && !as.carga && as.pem <= 0 && m.t > (s.carga || 0)) {
     let mejor = null, q = 3; for (const v of rival) if (v.f === 'o' && v.ve && TIPOS[v.k].v && lejos(as, v) < 800) { const d = lejos(as, v) || 1, bx = as.x + (v.x - as.x) / d * 850, by = as.y + (v.y - as.y) / d * 850, n = rival.filter(w => w.f === 'o' && TIPOS[w.k].v && Math.abs(enCalle(as.x, as.y, bx, by, w.x, w.y) ?? 999) < ancho(w.k)).length; if (n > q) { q = n; mejor = { x: bx, y: by }; } }
     if (mejor && !orden(m, 1, { t: 'carga', f: 'o', ...mejor })) s.carga = m.t + [50, 34, 24][m.dif];
   }

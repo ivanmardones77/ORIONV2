@@ -16,15 +16,25 @@ let radioT = 0; const radio = (txt, tono = '', q = '') => { const r = $('#radio'
 
 const red = enlace('movil', recibe, r => { if (r.corte) pc = false; else if ('pc' in r) pc = r.pc; if (!pc) F = null; espera(); }, acoplada);
 function recibe(m) {
-  if (m.menu) { F = null; return espera(); }
+  if (m.menu) { F = null; escena(); return espera(); }
   pc = true; for (const a of m.av || []) if (a.n) { if (mios.delete(a.n)) { radio(a.txt, 'no'); vibra(60); suena('beep'); } } else if (a.tono === 'orden') { if (Date.now() > urge) radio(`${a.q}: ${a.txt}`); } else { if (a.tono === 'peligro' || Date.now() > urgeP) radio(a.txt, a.tono, a.q); urge = Date.now() + 2500; if (a.tono === 'peligro') urgeP = Date.now() + 3500; if (a.golpe) { vibra(Array.from({ length: Math.min(6, a.golpe) * 2 - 1 }, (_, i) => i % 2 ? 50 : 90)); suena(a.tono === 'peligro' ? 'hit' : 'achievement'); } else if (a.tono === 'peligro') { vibra([120, 60, 120]); suena('klaxon'); } }
   F = m; if (!m.fin) for (const f of FRENTES) { // la misma línea del frente que pinta el PC, sacada solo de lo que esta tableta ve
     linde[f] = linea([...MAPAS[m.map][f].casas.map(([x, y], b) => pesa('base', x, y, b)), ...m.p.filter(p => p[0] === f && p[3] >= 0).map(p => pesaPunto(p[1], p[2], p[3])), ...m.u.filter(u => u[3] === f && !(u[1] in PESO && u[1] !== 'torre')).map(u => pesa(u[1], u[4], u[5], u[2]))]);
     const n = Math.round(linde[f].parte * 100); pon($(`.mapa[data-f=${f}]`), 'span', `${f === 'o' ? 'Órbita' : 'Tierra'} · ${n}% nuestro`);
   }
   const vivos = new Set(m.u.map(u => u[0])); for (const k of pos.keys()) if (!vivos.has(k)) pos.delete(k);
-  espera(); pinta();
+  espera(); pinta(); escena(m.due);
 }
+// el duelo se ve en el PC; aquí, medio mando para cada lado, que se acierta sin mirar
+let fase = '';
+function escena(d) {
+  const e = $('#duelo'), f = d?.f || ''; if (f === fase) return; fase = f; e.hidden = !d; if (!d) return;
+  e.querySelector('span').textContent = { entra: 'Duelo de ases', pide: '¡Esquiva!', gana: '¡Derribado!', pierde: '¡Tocada!' }[f];
+  e.querySelector('small').textContent = { entra: 'Mira el PC. Pulsa el lado que se encienda', pide: d.lado < 0 ? 'A la izquierda' : 'A la derecha', gana: 'Su As ya no vuela', pierde: 'ORION tardará 45 segundos en volver' }[f];
+  for (const b of e.querySelectorAll('button:not(.salta)')) { b.disabled = f !== 'pide'; b.classList.toggle('ya', f === 'pide' && +b.dataset.l === d.lado); }
+  vibra({ entra: 60, pide: [120, 50, 120], gana: [40, 40, 40, 40, 160], pierde: 420 }[f]); suena({ entra: 'lock', pide: 'bossWarn', gana: 'achievement', pierde: 'hit' }[f]);
+}
+for (const b of $$('#duelo button')) b.onclick = () => red.manda({ t: 'duelo', lado: +b.dataset.l });
 function espera() {
   const fin = F?.fin; $('#espera').hidden = !!F && !fin && toma; $('#espera button').hidden = toma || !F;
   $('#estado').textContent = fin ? (fin === 'victoria' ? `Victoria. La última orden del Coro ha callado. Medalla de ${MEDALLAS[F.pri.filter(Boolean).length]}.` : 'Hemos perdido la base. El Coro sigue en pie.') : !pc ? 'No veo el PC. Abre Alto Mando en el ordenador.' : !F ? 'Conectado. Empieza la batalla en el PC.' : 'Los dos ejércitos ya están luchando. Desde aquí mandas tú.';

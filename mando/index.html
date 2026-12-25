@@ -19,6 +19,11 @@ body{display:flex}#campo{position:relative;flex:1;min-width:0;overflow:hidden}#l
 .capa h1{margin:0;font:italic 900 clamp(58px,10vw,132px)/.86 OrionDisplay,Impact,sans-serif;color:#fff3dc;text-shadow:4px 4px 0 #a42b30,8px 8px 0 #050813}.capa h1 small{display:block;font:700 20px/1.6 OrionUI;color:#ffd76a;text-shadow:none}.capa p{margin:0;max-width:36em;font-size:18px}
 .capa nav{display:flex;flex-wrap:wrap;gap:9px}.capa button{text-align:left;padding:13px 20px;min-width:180px;background:#142346;border-left:5px solid #57d9ff;font-weight:700;font-size:18px}.capa button small{display:block;font-weight:500;font-size:13.5px;color:#b9cbe0}.capa button.va{background:#e0552f;border-color:#ffd76a}.capa button.va small{color:#ffe6d4}.capa button:hover{filter:brightness(1.2)}.capa a{color:#dfe9f7}
 #enlace{border-left:5px solid #ffd76a;padding:8px 14px;background:#0d1730cc;max-width:44em}#enlace.si{border-color:#8dffb0}#enlace b{user-select:text;-webkit-user-select:text;color:#ffd76a;overflow-wrap:anywhere}
+#duelo{position:absolute;inset:0;z-index:4;background:#050813;overflow:hidden}#duelo video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0}#duelo video.va{opacity:1}
+#duelo::after{content:"";position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 22vmin #050813}#duelo[data-f=pide]::after{box-shadow:inset 0 0 26vmin #a3101c}
+#duelo b{position:absolute;z-index:1;left:0;right:0;top:9%;text-align:center;font:italic 900 clamp(44px,7.5vw,104px)/1 OrionDisplay,Impact,sans-serif;color:#fff3dc;text-shadow:4px 4px 0 #a42b30,7px 7px 0 #050813}#duelo[data-f=pierde] b{color:#ff8a7a}#duelo:not([data-f=pide]) b{animation:quita .5s 1.5s both}@keyframes quita{to{opacity:0}}
+#duelo button{position:absolute;z-index:1;font-weight:700;background:#142346ee}#duelo [data-l]{top:50%;width:132px;height:132px;margin-top:-66px;border-radius:50%;font-size:58px;visibility:hidden}#duelo[data-f=pide] [data-l]{visibility:visible;opacity:.55}#duelo [data-l="-1"]{left:12%}#duelo [data-l="1"]{right:12%}
+#duelo[data-f=pide] .ya{opacity:1;background:#e0552f;box-shadow:0 0 0 4px #fff3dc}#duelo .ya::after{content:"";position:absolute;inset:-7px;border:6px solid #ffd76a;border-radius:50%;animation:cierra var(--d) linear both}@keyframes cierra{from{transform:scale(2.6)}to{transform:scale(1);border-color:#ff5a4d}}#duelo .salta{right:16px;bottom:14px;padding:12px 18px}
 </style></head><body>
 <div id="campo"><canvas id="lienzo" aria-label="Campo de batalla"></canvas>
 <div id="alto" hidden><div class="bando" id="nos"><div data-k="capital"><i></i><span>Estación Céfiro</span></div><div data-k="base"><i></i><span>Nuestra base</span></div></div>
@@ -28,6 +33,7 @@ body{display:flex}#campo{position:relative;flex:1;min-width:0;overflow:hidden}#l
 <div id="guia" role="status" hidden><b></b><span></span><button type="button" id="sinGuia">Seguir sin guía</button></div>
 <ul id="caidas" aria-label="Bajas"></ul>
 <div id="pie" hidden><button type="button" id="bCam">Cámara automática</button><button type="button" id="bTab">Tableta aquí</button><button type="button" id="bSon">Sonido</button><button type="button" id="bPau">Pausa</button></div>
+<section id="duelo" aria-label="Duelo de ases" hidden><b role="status"></b><button type="button" data-l="-1" aria-label="Esquivar a la izquierda">◀</button><button type="button" data-l="1" aria-label="Esquivar a la derecha">▶</button><button type="button" class="salta">Saltar</button></section>
 <section class="capa" id="menu" style="--f:url(../assets/mando_art/menu.webp)"><h1><small>ORION · DLC</small>Alto Mando</h1>
 <p>El Coro ya no tiene quien lo mande, pero una de sus flotas sigue cumpliendo la última orden que recibió: cerrar el corredor a la Tierra. Kant te deja su silla. Tus tropas saben pelear solas. Tú decides dónde, cuándo y qué cae del cielo.</p>
 <div id="enlace"></div>

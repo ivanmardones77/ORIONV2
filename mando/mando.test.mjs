@@ -1,9 +1,17 @@
 // node --test mando/
 import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http';
-import { crea, paso, orden, foto, viva, precio, blindada, mira, premio, ocurre, galones, choque, disputado, linea, territorio, tropa, OLA, REFUERZO, TIPOS, MAPAS, FRENTES, ANCHO, PREMIO, PASO } from './sim.js'; import { servidor } from './servidor.mjs'; import { PASOS, creaGuia, avanza, anota } from './guia.js';
+import { crea, paso, orden, foto, viva, precio, blindada, mira, premio, ocurre, galones, choque, disputado, linea, territorio, tropa, OLA, REFUERZO, duelo, TIPOS, MAPAS, FRENTES, ANCHO, PREMIO, PASO } from './sim.js'; import { servidor } from './servidor.mjs'; import { PASOS, creaGuia, avanza, anota } from './guia.js';
 const corre = (m, s) => { for (let i = 0; i < s / PASO; i++) paso(m); };
 const mias = (m, f, e) => m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v && (e === undefined || u.e === e));
 
+test('el As busca a ORION, hay un solo duelo y el resultado derriba a uno, a otro o a nadie', () => {
+  const llega = semilla => { const m = crea({ dif: 1, semilla }); for (let i = 0; i < 200 / PASO && m.duelo < 2; i++) paso(m); return m; };
+  for (const [r, propio, suyo] of [[true, 1, 0], [false, 0, 1], [null, 1, 1]]) {
+    const m = llega(5); assert.equal(m.duelo, 2); assert.equal(m.sucesos.filter(s => s.k === 'duelo').length, 1); duelo(m, r);
+    assert.deepEqual([0, 1].map(b => +(viva(m, b, 'as')?.vida > 0)), [propio, suyo]); assert.equal(m.vuelve > 0, r === false); const vida = m.u.map(u => u.vida); duelo(m, true); duelo(m, false); assert.deepEqual(m.u.map(u => u.vida), vida);
+    m.sucesos.length = 0; corre(m, 60); assert.equal(m.duelo, 3); assert.ok(!m.sucesos.some(s => s.k === 'duelo'));
+  }
+});
 test('las órdenes basura se rechazan sin tocar nada', () => {
   const m = crea(), antes = JSON.stringify(m), ajena = m.u.find(u => u.b && u.k === 'tanque').id;
   for (const o of [null, 1, 'x', {}, { t: 'producir', k: 'constructor' }, { t: 'producir', k: 'capital' }, { t: 'producir', k: 'torre' }, { t: 'poder', k: '__proto__', f: 'o', x: 1, y: 1 }, { t: 'atacar', ids: [ajena], f: 't', x: 5, y: 5 }, { t: 'atacar', ids: mias(m, 't').map(u => u.id), f: 't', x: NaN, y: 5 }, { t: 'poder', k: 'misil', f: 'o', x: 9, y: 9 }, { t: 'torre', f: 't', x: 1600, y: 1900 }]) assert.notEqual(orden(m, 0, o), '', JSON.stringify(o));

@@ -1,6 +1,7 @@
-import { ANCHO, ALTO, PASO, TIPOS, PODERES, FRENTES, MAPAS, SUCESOS, ESCUADRAS, COLOR, ROLES, vista, alcanza, tormenta, galones, terreno, crea, paso, orden, foto, rumbos, viva, blindada, enAsalto, ancho, premio, MEDALLAS, choque, disputado, territorio } from './sim.js';
+import { ANCHO, ALTO, PASO, TIPOS, PODERES, FRENTES, MAPAS, SUCESOS, ESCUADRAS, COLOR, ROLES, vista, alcanza, tormenta, galones, terreno, crea, paso, orden, foto, rumbos, viva, blindada, enAsalto, ancho, premio, MEDALLAS, choque, disputado, territorio, duelo } from './sim.js';
 import { PASOS, creaGuia, avanza, anota } from './guia.js';
 import { enlace } from './enlace.js';
+import { enEscena, foto as fotoDuelo, prepara, listos, escena, pulsa, tic } from './duelo.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], A = '../assets/', calma = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const NOMBRE = { kant: 'Comandante Kant', nilo: 'Nilo', sora: 'Sora Delgado', ilya: 'Ilya Torres' }, C = $('#lienzo'), g = C.getContext('2d');
 
@@ -48,6 +49,8 @@ const suenaA = () => enAsalto(m, 0) || enAsalto(m, 1) ? 'asalto' : F;
 const hilo = enlace('pc', o => {
   if (!o || typeof o !== 'object' || o.t === 'hola') return;
   if (!m || m.fin) return;
+  if (o.t === 'duelo') { if ([-1, 0, 1].includes(o.lado)) pulsa(o.lado); return; }
+  if (enEscena()) return;
   if (o.t === 'mirar') { if (FRENTES.includes(o.f) && Number.isFinite(o.x) && Number.isFinite(o.y)) enfoca({ f: o.f, x: Math.max(0, Math.min(ANCHO, o.x)), y: Math.max(0, Math.min(ALTO, o.y)) }, 9); return; }
   const mal = orden(m, 0, o);
   if (mal) { if (typeof o.n === 'string') av.push({ n: o.n.slice(0, 20), txt: mal }); return; }
@@ -59,11 +62,17 @@ const hilo = enlace('pc', o => {
 function avisaEnlace() { const e = $('#enlace'); e.className = red.moviles ? 'si' : ''; e.replaceChildren(); const b = document.createElement('b');
   if (red.moviles) e.textContent = 'Móvil conectado. Elige dificultad y coge la tableta.'; else if (red.url) { b.textContent = red.url; e.append('Abre esto en el móvil: ', b); } else e.textContent = 'Sin móvil: la tableta de mando se abrirá aquí, a la derecha.'; }
 avisaEnlace();
-setInterval(() => { if (!hilo.libre()) return; const van = av; av = []; hilo.manda(m ? { ...foto(m), av: van, gui: guia?.paso ? { id: guia.paso.id, foco: guia.paso.foco, txt: guia.paso.txt } : null } : { menu: true }).then(ok => { if (!ok) av = [...van, ...av].slice(-20); }); }, 200);
+const envia = () => { if (!hilo.libre()) return; const van = av; av = []; hilo.manda(m ? { ...foto(m), av: van, due: fotoDuelo(), gui: guia?.paso ? { id: guia.paso.id, foco: guia.paso.foco, txt: guia.paso.txt } : null } : { menu: true }).then(ok => { if (!ok) av = [...van, ...av].slice(-20); }); }; setInterval(envia, 200);
+// los dos ases frente a frente: la batalla se para, el vídeo va aquí y el botón, en la tableta
+function abreDuelo(s) {
+  if (!listos() || m.fin) return; const b = m; enfoca(s, 6);
+  escena({ qt: 3.6, dura: [2.8, 2.2, 1.7][m.dif], fin: r => { if (m !== b) return; duelo(m, r); fijo = antes + 5000; envia(); },
+    cambia: f => { envia(); suena({ entra: 'lock', pide: 'bossWarn', gana: 'saber', pierde: 'hit' }[f], .7, 0); if (f === 'gana' || f === 'pierde') setTimeout(() => suena('explodeBig', .8, 0), f === 'gana' ? 1100 : 500); } });
+}
 function tableta(si) { let t = $('#tableta'); if (si && !t) { t = document.createElement('iframe'); t.id = 'tableta'; t.title = 'Tableta de mando'; t.src = 'movil.html?acoplada'; document.body.append(t); } else if (!si) t?.remove(); $('#bTab').setAttribute('aria-pressed', !!si); }
 
 /* ---------- partida ---------- */
-function empieza(dif, conGuia) { guia = conGuia ? creaGuia() : null; guiaT = 0; m = crea({ dif, semilla: Date.now(), mapa: conGuia ? 0 : Math.random() * MAPAS.length | 0 }); av = []; fx = []; marcas = []; letras = []; restos = []; cita = null; lento = destello = 0; quemas = { o: [], t: [] }; bajas = 0; pausa = false; auto = true; alerta = null; pelea.o = pelea.t = linde.o = linde.t = null; mira2 = linea2 = 0; cuenta = {}; $('#caidas').replaceChildren(); siembra(); $('#menu').hidden = $('#final').hidden = true; $('#alto').hidden = $('#pie').hidden = false; botones(); frente('o'); tableta(!red.moviles); radio('kant', `${terreno(m).n}. Dos frentes, comandante: tú diriges y ORION carga cuando se lo pidas. Derriba su nave capital.`); if (!guia) av.push({ q: 'kant', txt: 'Derriba su nave capital. Deja el dedo cerca de un enemigo para marcarlo y todos irán a por él.', tono: '' }); }
+function empieza(dif, conGuia) { guia = conGuia ? creaGuia() : null; guiaT = 0; m = crea({ dif, semilla: Date.now(), mapa: conGuia ? 0 : Math.random() * MAPAS.length | 0 }); av = []; fx = []; marcas = []; letras = []; restos = []; cita = null; lento = destello = 0; quemas = { o: [], t: [] }; bajas = 0; pausa = false; auto = true; alerta = null; pelea.o = pelea.t = linde.o = linde.t = null; mira2 = linea2 = 0; cuenta = {}; $('#caidas').replaceChildren(); siembra(); if (conGuia) m.duelo = 3; else prepara('duelo'); $('#menu').hidden = $('#final').hidden = true; $('#alto').hidden = $('#pie').hidden = false; botones(); frente('o'); tableta(!red.moviles); radio('kant', `${terreno(m).n}. Dos frentes, comandante: tú diriges y ORION carga cuando se lo pidas. Derriba su nave capital.`); if (!guia) av.push({ q: 'kant', txt: 'Derriba su nave capital. Deja el dedo cerca de un enemigo para marcarlo y todos irán a por él.', tono: '' }); }
 const aprendida = v => { try { return v ? localStorage.setItem('mando_guia', '1') : localStorage.getItem('mando_guia'); } catch { return null; } }; // sin almacenamiento, la guía solo se ofrece otra vez
 function menuGuia() { for (const b of $$('#dif button')) b.classList.toggle('va', aprendida() ? b.dataset.d === '1' : !!b.dataset.g); }
 menuGuia();
@@ -111,6 +120,7 @@ function sucesos() {
   for (const s of m.sucesos) {
     const aqui = s.f === F;
     if (s.k === 'fin') acaba();
+    else if (s.k === 'duelo') abreDuelo(s);
     else if (s.k === 'listo') suena('module', .25, 500);
     else if (s.k === 'tiro') { if (aqui) suena(s.u === 'artilleria' || s.u === 'crucero' ? 'missile' : 'gun', .13, 110); }
     else if (s.k === 'da') { if (aqui && fx.length < 240) fx.push({ f: s.f, x: s.x + Math.random() * 24 - 12, y: s.y + Math.random() * 24 - 12, r: s.area ? 90 : 26, t: 0, v: 3.4 }); if (s.area && s.f === 't') quema(s, 70); if (aqui) suena(s.area ? 'explode' : 'hit', .16, 130); }
@@ -237,7 +247,7 @@ function marcador() {
   $('#reloj').textContent = pausa ? 'En pausa' : (tormenta(m) ? `Tormenta ${Math.ceil(m.ev.t)} s · ` : '') + `${m.t / 60 | 0}:${String(m.t % 60 | 0).padStart(2, '0')}`;
 }
 function bucle(ya) {
-  requestAnimationFrame(bucle); const real = Math.min(.1, (ya - antes) / 1000 || 0); let dt = real; antes = ya; if (!m) return;
+  requestAnimationFrame(bucle); const real = Math.min(.1, (ya - antes) / 1000 || 0); let dt = real; antes = ya; if (!m) return; if (enEscena()) return tic(real);
   if (!pausa) {
     // el misil manda: la cámara baja con él, el tiempo se frena al caer y la música se calla un momento
     const z = m.misiles.find(z => z.f === F && z.t < 1.4); for (const q of m.misiles) { if (q.b && !q.visto) { q.visto = true; if (auto) enfoca(q, 5.5); } if (q.t < 1.2 && !q.oido && q.f === F) { q.oido = true; suena('missile', .6, 0); } }
