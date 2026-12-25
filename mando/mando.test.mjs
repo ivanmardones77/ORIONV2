@@ -1,6 +1,6 @@
 // node --test mando/
 import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http'; import { createHash } from 'node:crypto'; import { qr } from './qr.js';
-import { crea, paso, orden, foto, viva, precio, blindada, mira, premio, ocurre, galones, choque, disputado, linea, territorio, tropa, ala, salta, tramo, enFuria, SALTO, FURIA, RAYO, OLA, REFUERZO, duelo, TIPOS, MAPAS, FRENTES, ANCHO, PREMIO, PASO } from './sim.js'; import { servidor } from './servidor.mjs'; import { PASOS, creaGuia, avanza, anota } from './guia.js';
+import { trazo, dentro, CERCO, crea, paso, orden, foto, viva, precio, blindada, mira, premio, ocurre, galones, choque, disputado, linea, territorio, tropa, ala, salta, tramo, enFuria, SALTO, FURIA, RAYO, OLA, REFUERZO, duelo, TIPOS, MAPAS, FRENTES, ANCHO, PREMIO, PASO } from './sim.js'; import { servidor } from './servidor.mjs'; import { PASOS, creaGuia, avanza, anota } from './guia.js';
 const corre = (m, s) => { for (let i = 0; i < s / PASO; i++) paso(m); };
 const mias = (m, f, e) => m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v && (e === undefined || u.e === e));
 
@@ -83,7 +83,7 @@ test('el Coro marca, desiste a los 20 s y su combo deja escapar a quien esquiva 
 test('la guía enseña las siete cosas, con simulacro de misil, y acaba', () => {
   const m = crea({ dif: 0 }), g = creaGuia(); assert.equal(avanza(g, m), false); assert.equal(g.paso.id, 'mandar');
   assert.ok(anota(g, m, { t: 'atacar' })); avanza(g, m); assert.equal(g.paso.id, 'silo'); m.p.find(p => p.rol === 'silo').b = 0; m.t = 71; avanza(g, m); assert.ok(m.misiles.some(z => z.b)); avanza(g, m); assert.equal(g.paso.id, 'esquivar');
-  anota(g, m, { t: 'esquivar' }); m.misiles.length = 0; for (const o of [{ t: 'carga' }, { t: 'marcar' }, { t: 'poder', k: 'misil', f: 'o', x: 9, y: 9 }]) anota(g, m, o); assert.ok(!g.hechos.has('combo')); m.misiles.push({ b: 0, f: 'o', x: 100, y: 100, t: 3 }); anota(g, m, { t: 'poder', k: 'pem', f: 'o', x: 120, y: 100 }); assert.equal(avanza(g, m), true); assert.equal(g.hechos.size, PASOS.length);
+  anota(g, m, { t: 'esquivar' }); m.misiles.length = 0; for (const o of [{ t: 'carga' }, { t: 'marcar' }, { t: 'poder', k: 'misil', f: 'o', x: 9, y: 9 }]) anota(g, m, o); assert.ok(!g.hechos.has('combo')); m.misiles.push({ b: 0, f: 'o', x: 100, y: 100, t: 3 }); anota(g, m, { t: 'poder', k: 'pem', f: 'o', x: 120, y: 100 }); anota(g, m, { t: 'cerco' }); assert.equal(avanza(g, m), true); assert.equal(g.hechos.size, PASOS.length);
 });
 test('el resumen cuenta los derribos de cada escuadra y la medalla', () => {
   const m = crea({ dif: 0, semilla: 2 }); corre(m, 240); assert.ok(Object.values(m.hitos.esc).reduce((a, n) => a + n, 0) > 0); const n = crea(); n.fin = 'victoria'; assert.deepEqual(premio(n), [true, true, true]); n.hitos.caida = 1; viva(n, 0, 'base').vida = 100; assert.deepEqual(foto(n).pri, [true, false, false]);
@@ -199,4 +199,30 @@ test('marcar con ids: solo van las elegidas', () => {
 test('QR: el de una dirección ya leída con un lector de verdad no cambia, y lo que no cabe se rechaza', () => {
   assert.equal(createHash('sha1').update(qr('https://ivanmardones77.github.io/ORIONV2/mando/movil.html#0123456789abcdef').flat().join('')).digest('hex'), 'b262b183bf8d672d3c3cb5dfbc89357fea48955a');
   assert.ok(qr('x'.repeat(106))); assert.equal(qr('x'.repeat(107)), null);
+});
+
+const corro = (x, y, r, de = 0, a = 6.28, n = 40) => Array.from({ length: n }, (_, i) => [x + Math.cos(de + (a - de) * i / (n - 1)) * r, y + Math.sin(de + (a - de) * i / (n - 1)) * r]);
+test('trazo: se cierra un círculo, un lazo o dos arcos; no una recta, un arco suelto ni una ida y vuelta', () => {
+  const T = trazo([corro(1000, 1000, 300)]); assert.equal(T.alas.length, 1); assert.ok(dentro(T.poli, 1000, 1000)); assert.ok(!dentro(T.poli, 1400, 1000));
+  const lazo = trazo([[[300, 1300], ...corro(1000, 1000, 300, 1.57, 8.2), [500, 1500]]]); assert.ok(lazo && dentro(lazo.poli, 1000, 1000) && !dentro(lazo.poli, 450, 1330)); // la cola del lazo no cuenta
+  for (const vuelta of [p => p, p => p.reverse()]) assert.equal(trazo([corro(1000, 1000, 300, 0, 3.1), vuelta(corro(1000, 1000, 300, 0, -3.1))]).alas.length, 2);
+  for (const p of [[[100, 100], [2000, 900]], corro(1000, 1000, 400, 0, 3), [[100, 100], [900, 110], [100, 120]], corro(500, 500, 60), [[5, 5]], [[5, 5], [5, 5]]]) assert.equal(trazo([p]), null);
+});
+const campo = () => { const m = crea(); m.cred = [-1e6, -1e6]; m.ola = m.salto = m.prox = 1e9; m.u = m.u.filter(u => u.f === 'o' && !u.b && u.k !== 'as' || !TIPOS[u.k].v); m.sucesos.length = m.radio.length = 0; return m; };
+const malo = (m, k, x, y) => { const u = { ...m.u.find(u => !u.b && u.k === 'caza'), id: m.id++, k, b: 1, x, y, vida: TIPOS[k].vida, vuela: null, pem: 0, dx: null, ve: true, e: 0 }; m.u.push(u); return u; };
+const pide = (m, p, e = 0) => orden(m, 0, { t: 'cerco', f: 'o', alas: [{ ids: mias(m, 'o').filter(u => e === 2 || u.e === e).map(u => u.id), p }] });
+test('cerco: al cerrarse caen los de dentro y no los de fuera, y la escuadra tiene que recargar', () => {
+  const m = campo(), us = Array.from({ length: 8 }, (_, i) => malo(m, 'caza', 1360 + i * 12, 700)), fuera = malo(m, 'caza', 2600, 1700); for (const u of us) u.pem = 60; fuera.pem = 60; const antes = m.ener[0];
+  assert.equal(pide(m, corro(1400, 700, 300)), ''); assert.match(pide(m, corro(1400, 700, 300)), /recarga|seis/); assert.equal(foto(m).cer.length, 1); assert.equal(foto(m).est[0], -1); let n = -1;
+  for (let i = 0; i < 9 / PASO && m.cercos.length; i++) { paso(m); for (const s of m.sucesos) if (s.k === 'cerco') n = s.n; m.sucesos.length = 0; }
+  assert.equal(n, 8); assert.equal(m.hitos.cerco, 8); assert.ok(m.ener[0] >= antes + 8 * CERCO.ener - 1e-6); assert.ok(m.u.includes(fuera)); assert.ok(m.u.every(u => !u.vuela)); assert.ok(foto(m).est[0] > CERCO.espera - 2); assert.equal(foto(m).est[1], 0);
+});
+test('cerco: una nave grande corta la estela, pero no si está apagada; con las dos escuadras sale en pinza', () => {
+  const prueba = pem => { const m = campo(), c = malo(m, 'crucero', 1700, 700); c.pem = pem; c.vida = 1e6; assert.equal(pide(m, corro(1400, 700, 300), 2), ''); assert.equal(m.cercos[0].alas.length, 2); const ks = []; for (let i = 0; i < 9 / PASO && m.cercos.length; i++) { if (!pem) { c.x = 1700; c.y = 700; } paso(m); ks.push(...m.sucesos.map(s => s.k)); m.sucesos.length = 0; } return [ks.includes('corte'), ks.includes('cerco')]; };
+  assert.deepEqual(prueba(0), [true, false]); assert.deepEqual(prueba(60), [false, true]);
+});
+test('cerco: las órdenes raras se rechazan sin tocar nada', () => {
+  const m = crea(), antes = JSON.stringify(m), ids = mias(m, 'o', 0).map(u => u.id), p = corro(1400, 700, 300);
+  for (const o of [{ f: 't', alas: [{ ids, p }] }, { f: 'o' }, { f: 'o', alas: [] }, { f: 'o', alas: [null] }, { f: 'o', alas: [{ ids, p: [[1, 2], ['a', 3]] }] }, { f: 'o', alas: [{ ids, p: Array(999).fill([1, 1]) }] }, { f: 'o', alas: [{ ids: 'x', p }] }, { f: 'o', alas: [{ ids: [], p }] }, { f: 'o', alas: [{ ids, p: p.slice(0, 9) }] }]) assert.notEqual(orden(m, 0, { t: 'cerco', ...o }), '');
+  assert.equal(JSON.stringify(m), antes);
 });

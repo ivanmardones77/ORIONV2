@@ -27,7 +27,7 @@ export function pintaComun() { // dinero, energía, escuadras y órdenes
   for (const f of FRENTES) for (const e of [0, 1]) {
     const s = f + e, b = boton($('#escuadras'), s, `<u style="--m:url(${A}mando_art/emblema-${ESCUADRAS[f][e].toLowerCase()}.webp)"></u><span>${ESCUADRAS[f][e]}</span> <i></i><small></small><small class="o"></small>`), g = gente(s); b.classList.add('esc'); b.style.setProperty('--c', COLOR[s]);
     const o = g.filter(u => u[9] === 'defender').length > g.length / 2 ? 'defiende' : g.filter(u => u[9]).length > g.length / 2 ? 'ataca' : 'libre';
-    pon(b, 'small', g.length ? `${g.length} · ${Math.round(g.reduce((a, u) => a + u[6], 0) / g.length)}%` : 'vacía'); pon(b, '.o', g.length ? o : ''); pon(b, 'i', '▲'.repeat(g.length ? F.gal[s] : 0)); b.setAttribute('aria-label', `${ESCUADRAS[f][e]}, ${g.length} unidades, ${F.gal[s]} galones`); b.setAttribute('aria-pressed', S.sel === s); b.onclick = () => { S.sel = S.sel === s ? null : s; S.apoyo = null; H.elige?.(S.sel); H.pinta(); };
+    pon(b, 'small', g.length ? `${g.length} · ${Math.round(g.reduce((a, u) => a + u[6], 0) / g.length)}%` : 'vacía'); const est = f === 'o' ? F.est[e] : 0; pon(b, '.o', !g.length ? '' : est < 0 ? 'cercando' : est ? `estela ${est} s` : o); pon(b, 'i', '▲'.repeat(g.length ? F.gal[s] : 0)); b.setAttribute('aria-label', `${ESCUADRAS[f][e]}, ${g.length} unidades, ${F.gal[s]} galones`); b.setAttribute('aria-pressed', S.sel === s); b.onclick = () => { S.sel = S.sel === s ? null : s; S.apoyo = null; H.elige?.(S.sel); H.pinta(); };
   }
   const hay = H.ids().length > 0; for (const b of $$('#ordenes button')) { const o = b.dataset.o; if (o === 'atacar' || o === 'defender') b.setAttribute('aria-pressed', !S.apoyo && hay && S.modo === o); b.disabled = !hay; }
 }

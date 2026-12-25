@@ -1,11 +1,12 @@
-import { ANCHO, ALTO, TIPOS, PODERES, FRENTES, ESCUADRAS, MAPAS, SUCESOS, COLOR, ROLES, CARGA, MEDALLAS, ancho, linea, pesa, pesaPunto, PESO } from './sim.js';
+import { trazo, camino, dentro, ANCHO, ALTO, TIPOS, PODERES, FRENTES, ESCUADRAS, MAPAS, SUCESOS, COLOR, ROLES, CARGA, MEDALLAS, ancho, linea, pesa, pesaPunto, PESO } from './sim.js';
 import { A, $, $$, S, pon, gente, prepara, pintaComun, pintaApoyo, pintaFabrica, ilumina } from './panel.js';
 import { enlace } from './enlace.js';
 const MAL = '#ff5a4d';
 const MALO = { caza: 'v169_td/drone', fragata: 'v169_td/porta', crucero: 'v114_art/carrier', hospital: 'v114_art/medical', as: 'v169_td/ace', dron: 'v113_sprites/drone', tanque: 'v113_sprites/armored', artilleria: 'v113_sprites/boss-missiles', reparador: 'v113_sprites/repair', mecha: 'mando_art/mecha-coro-2', torre: 'mando_art/torre-coro', capital: 'mando_art/capital-coro', base: 'mando_art/base-coro', acorazado: 'mando_art/acorazado-coro', portanaves: 'mando_art/portanaves-coro', kami: 'v169_td/kami' };
 const foto = n => { const i = new Image(); i.src = A + n; return i; }; for (const k in MALO) MALO[k] = foto(MALO[k] + '.webp');
 const PUNTO = Object.fromEntries(Object.keys(ROLES).map(k => [k, foto(`mando_art/punto-${k}.webp`)])), CASA = { capital: [foto('mando_art/capital-orion.webp'), MALO.capital], base: [foto('mando_art/base-orion.webp'), MALO.base] };
-let F = null, pestana = 'apoyo', dedo = null, toma = false, pc = false, marcas = [], lupa = null, paso = '', urge = 0, urgeP = 0, largo = 0, tira = null; const linde = {}, pos = new Map(), mios = new Set();
+let F = null, pestana = 'apoyo', dedo = null, toma = false, pc = false, marcas = [], lupa = null, paso = '', urge = 0, urgeP = 0, largo = 0, tira = null, forma = null, vaCerco = 0; const trazos = new Map(); // trazos: lo que dibuja cada dedo en la órbita · forma: el cerco que saldría al soltar
+const linde = {}, pos = new Map(), mios = new Set();
 
 const vibra = p => { try { navigator.vibrate?.(p); } catch { /* sin vibración */ } };
 const suena = n => { const a = new Audio(`${A}sfx/${n}.mp3`); a.volume = .5; a.play().catch(() => {}); };
@@ -15,6 +16,7 @@ const red = enlace('movil', recibe, r => { if (r.corte) pc = false; else if ('pc
 function recibe(m) {
   if (m.menu) { F = S.F = null; escena(); return espera(); }
   pc = true; for (const a of m.av || []) if (a.n) { if (mios.delete(a.n)) { radio(a.txt, 'no'); vibra(60); suena('beep'); } } else if (a.tono === 'orden') { if (Date.now() > urge) radio(`${a.q}: ${a.txt}`); } else { if (a.tono === 'peligro' || Date.now() > urgeP) radio(a.txt, a.tono, a.q); urge = Date.now() + 2500; if (a.tono === 'peligro') urgeP = Date.now() + 3500; if (a.golpe) { vibra(Array.from({ length: Math.min(6, a.golpe) * 2 - 1 }, (_, i) => i % 2 ? 50 : 90)); suena(a.tono === 'peligro' ? 'hit' : 'achievement'); } else if (a.tono === 'peligro') { vibra([120, 60, 120]); suena('klaxon'); } }
+  if (m.cer?.[0]?.[2] > 0) vibra(8 + m.cer[0][2] * .55 | 0); // late más fuerte cuanto menos falta para cerrar
   F = S.F = m; if (!m.fin) for (const f of FRENTES) { // la misma línea del frente que pinta el PC, sacada solo de lo que esta tableta ve
     linde[f] = linea([...MAPAS[m.map][f].casas.map(([x, y], b) => pesa('base', x, y, b)), ...m.p.filter(p => p[0] === f && p[3] >= 0).map(p => pesaPunto(p[1], p[2], p[3])), ...m.u.filter(u => u[3] === f && !(u[1] in PESO && u[1] !== 'torre')).map(u => pesa(u[1], u[4], u[5], u[2]))]);
     const n = Math.round(linde[f].parte * 100); pon($(`.mapa[data-f=${f}]`), 'span', `${f === 'o' ? 'Órbita' : 'Tierra'} · ${n}% nuestro`);
@@ -57,6 +59,12 @@ for (const b of $$('.pestanas button')) b.onclick = () => { pestana = b.dataset.
 
 /* ---------- mapas ---------- */
 const fondo = MAPAS.map(M => ({ o: foto(M.cielo), t: foto(M.suelo) })), tierra = () => MAPAS[F?.map || 0], ataca = (s, z) => { manda({ t: S.modo, ids: gente(s).map(u => u[0]), ...z }); marcas.push({ ...z, c: COLOR[s], t: 1 }); };
+/* El Cerco: rodear enemigos con un dedo, o con dos a la vez para la pinza */
+const olvida = () => { trazos.clear(); forma = null; };
+function cierra(l) {
+  const med = (e, c) => { const us = gente('o' + e); return us.reduce((s, u) => s + u[c], 0) / (us.length || 1); }, lejos = e => gente('o' + e).length ? Math.hypot(med(e, 4) - l[0].p[0][0], med(e, 5) - l[0].p[0][1]) : Infinity, e = S.sel?.[0] === 'o' ? +S.sel[1] : +(lejos(1) < lejos(0));
+  vibra([30, 30, 30]); manda({ t: 'cerco', f: 'o', alas: l.map((t, i) => ({ ids: gente('o' + (i ? 1 - e : e)).map(u => u[0]), p: camino(t.p, 90).map(q => q.map(Math.round)) })) });
+}
 /* arrastrar una escuadra desde su botón hasta el mapa y soltar: la orden de un solo gesto */
 {
   const E = $('#escuadras'), R = $('#tira'), fin = () => { const t = tira; tira = dedo = null; R.hidden = true; return t; };
@@ -72,9 +80,11 @@ const fondo = MAPAS.map(M => ({ o: foto(M.cielo), t: foto(M.suelo) })), tierra =
 }
 for (const d of $$('.mapa')) {
   const c = d.querySelector('canvas'), f = d.dataset.f, donde = e => { const r = c.getBoundingClientRect(); return { f, x: Math.round((e.clientX - r.left) / r.width * ANCHO), y: Math.round((e.clientY - r.top) / r.height * ALTO) }; };
-  c.onpointerdown = e => { if (!F) return; c.setPointerCapture(e.pointerId); dedo = donde(e); clearTimeout(largo); if (!S.apoyo) { const x = e.clientX, y = e.clientY; c.ini = [x, y]; largo = setTimeout(() => abre(f, x, y), 350); } };
-  c.onpointermove = e => { if (lupa) { const k = ANCHO / c.getBoundingClientRect().width / 2, p = donde(e); lupa.x = lupa.x0 + (e.clientX - lupa.cx) * k; lupa.y = lupa.y0 + (e.clientY - lupa.cy) * k; lupa.fuera = p.x < 0 || p.y < 0 || p.x > ANCHO || p.y > ALTO; return; } if (!dedo) return; dedo = donde(e); if (c.ini && Math.hypot(e.clientX - c.ini[0], e.clientY - c.ini[1]) > 12) clearTimeout(largo); }; c.onpointercancel = () => { dedo = lupa = null; clearTimeout(largo); };
-  c.onpointerup = () => {
+  c.onpointerdown = e => { if (!F || lupa) return; c.setPointerCapture(e.pointerId); clearTimeout(largo); const z = donde(e); if (f === 'o' && !S.apoyo && trazos.size < 2) trazos.set(e.pointerId, { p: [[z.x, z.y]] }); if (trazos.size > 1) { dedo = null; return; } dedo = z; if (!S.apoyo) { const x = e.clientX, y = e.clientY; c.ini = [x, y]; largo = setTimeout(() => abre(f, x, y), 350); } };
+  c.onpointermove = e => { if (lupa) { const k = ANCHO / c.getBoundingClientRect().width / 2, p = donde(e); lupa.x = lupa.x0 + (e.clientX - lupa.cx) * k; lupa.y = lupa.y0 + (e.clientY - lupa.cy) * k; lupa.fuera = p.x < 0 || p.y < 0 || p.x > ANCHO || p.y > ALTO; return; } const t = trazos.get(e.pointerId); if (t) { const z = donde(e), [x, y] = t.p.at(-1); if (Math.hypot(z.x - x, z.y - y) > 40 && t.p.length < 400) { t.p.push([z.x, z.y]); const habia = forma; forma = trazo([...trazos.values()].map(t => t.p)); if (forma && !habia) vibra(25); } } if (!dedo) return; dedo = donde(e); if (c.ini && Math.hypot(e.clientX - c.ini[0], e.clientY - c.ini[1]) > 12) clearTimeout(largo); }; c.onpointercancel = () => { dedo = lupa = null; olvida(); clearTimeout(largo); };
+  c.onpointerup = e => {
+    const t = trazos.get(e.pointerId); if (t && trazos.size > 1) { t.fin = true; const l = [...trazos.values()]; if (l.some(t => !t.fin)) return; const T = forma; olvida(); if (!F) return; if (T) cierra(l); else radio('Para la pinza, las dos estelas tienen que juntarse por las puntas.', 'no'); return; }
+    if (t && forma && !lupa && F) { olvida(); dedo = null; clearTimeout(largo); cierra([t]); return pinta(); } if (t) olvida();
     if (lupa) { const v = presa(), fuera = lupa.fuera; lupa = null; if (v && !fuera) { vibra([30, 40, 60]); manda({ t: 'marcar', id: v[0] }); } return; }
     const z = dedo; dedo = null; clearTimeout(largo); if (!z || !F || z.x < 0 || z.y < 0 || z.x > ANCHO || z.y > ALTO) return; // soltar fuera del mapa cancela
     if (S.apoyo === 'carga' && f !== 'o') return radio('ORION vuela en órbita. Apunta en el otro mapa.', 'no');
@@ -127,11 +137,18 @@ function dibuja() {
     }
     for (const [mf, x, y, r, t, b] of F.mis) if (mf === f) { disco(x, y, r, b ? 'rgba(255,60,40,.35)' : 'rgba(255,215,106,.3)'); aro(x, y, r * Math.max(.08, t / 4), b ? '#ff8a7a' : '#ffd76a', 2); }
     if (F.car && f === 'o') { const [x, y, x2, y2] = F.car; g.strokeStyle = 'rgba(255,70,50,.45)'; g.lineWidth = ancho('caza') * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); }
+    const senda = (p, col, w) => { g.beginPath(); g.moveTo(...p[0]); for (const q of p) g.lineTo(...q); g.lineCap = g.lineJoin = 'round'; if (col) { g.strokeStyle = col; g.lineWidth = w * px / s; g.stroke(); } };
+    if (f === 'o') {
+      vaCerco = F.cer[0] ? vaCerco + (F.cer[0][2] / 100 - vaCerco) * (F.cer[0][2] / 100 < vaCerco ? 1 : .12) : 0;
+      for (const [i, [n, res, k, alas]] of F.cer.entries()) { const col = res > 40 ? '#ffd76a' : MAL; for (const [, p] of alas) { g.setLineDash([3 * px / s, 7 * px / s]); senda(p, '#ffd76a88', 1.5); g.setLineDash([]); const h = p.slice(0, Math.ceil((i ? k / 100 : vaCerco) * (p.length - 1)) + 1); if (k) { senda(h, col + '55', 10); senda(h, col, 4); disco(...h.at(-1), 5 * px / s, '#fff'); } } const l = alas.flatMap(a => a[1]); if (k) letra(`${n} dentro`, l.reduce((a, q) => a + q[0], 0) / l.length, l.reduce((a, q) => a + q[1], 0) / l.length, col); }
+      if (forma) { senda(forma.poli); g.fillStyle = 'rgba(255,215,106,.28)'; g.fill(); const P = forma.poli; letra(`${F.u.filter(u => u[2] && u[3] === 'o' && dentro(P, u[4], u[5])).length} dentro`, P.reduce((a, q) => a + q[0], 0) / P.length, P.reduce((a, q) => a + q[1], 0) / P.length, '#ffd76a'); }
+      for (const t of trazos.values()) if (t.p.length > 2) senda(t.p, forma ? '#ffd76a' : '#ffd76a77', 4); g.lineCap = 'butt';
+    }
     for (const z of marcas) if (z.f === f) aro(z.x, z.y, 60 + 160 * (1 - z.t), z.c, 2);
     if (tira?.va && dedo?.f === f) { const us = gente(tira.s), n = us.length; if (n) { g.strokeStyle = COLOR[tira.s]; g.lineWidth = 3 * px / s; g.beginPath(); g.moveTo(us.reduce((a, u) => a + u[4], 0) / n, us.reduce((a, u) => a + u[5], 0) / n); g.lineTo(dedo.x, dedo.y); g.stroke(); } }
     if (dedo?.f === f && S.apoyo === 'carga') { // hasta dónde llegará
       const h = F.u.find(u => u[1] === 'as' && !u[2]); if (h && f === 'o') { const a = Math.atan2(dedo.y - h[5], dedo.x - h[4]), l = Math.max(300, Math.min(CARGA.largo, Math.hypot(dedo.x - h[4], dedo.y - h[5]))), x = h[4] + Math.cos(a) * l, y = h[5] + Math.sin(a) * l; g.strokeStyle = '#8fe6ff88'; g.lineWidth = 130; g.lineCap = 'round'; g.beginPath(); g.moveTo(h[4], h[5]); g.lineTo(x, y); g.stroke(); g.lineCap = 'butt'; aro(x, y, 70, '#fff', 2); }
-    } else if (dedo?.f === f) { const P = PODERES[S.apoyo], r = P ? P.r : S.apoyo ? TIPOS.torre.alc : 110; disco(dedo.x, dedo.y, r, 'rgba(255,215,106,.16)'); aro(dedo.x, dedo.y, r, '#ffd76a', 2); g.beginPath(); g.moveTo(dedo.x - 3000, dedo.y); g.lineTo(dedo.x + 3000, dedo.y); g.moveTo(dedo.x, dedo.y - 3000); g.lineTo(dedo.x, dedo.y + 3000); g.lineWidth = px / s; g.stroke(); }
+    } else if (dedo?.f === f && !forma) { const P = PODERES[S.apoyo], r = P ? P.r : S.apoyo ? TIPOS.torre.alc : 110; disco(dedo.x, dedo.y, r, 'rgba(255,215,106,.16)'); aro(dedo.x, dedo.y, r, '#ffd76a', 2); g.beginPath(); g.moveTo(dedo.x - 3000, dedo.y); g.lineTo(dedo.x + 3000, dedo.y); g.moveTo(dedo.x, dedo.y - 3000); g.lineTo(dedo.x, dedo.y + 3000); g.lineWidth = px / s; g.stroke(); }
   }
 }
 espera(); dibuja();

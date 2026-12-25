@@ -68,7 +68,7 @@ export const tropa = (m, b, f) => m.u.filter(u => u.b === b && u.f === f && TIPO
 const menor = (m, b, f) => { const n = [0, 0]; for (const u of m.u) if (u.b === b && u.f === f && TIPOS[u.k].v) n[u.e]++; return n[1] < n[0] ? 1 : 0; }; // la escuadra con menos gente
 
 function nace(m, b, k, f, x, y, e = 0) {
-  const u = { id: m.id++, k, b, f, x, y, a: b ? Math.PI : 0, vida: TIPOS[k].vida, rec: 0, listo: 0, pem: 0, e, ve: false, dx: null, dy: 0, blanco: 0, huye: false, anda: false, ord: '', hx: 0, hy: 0, lim: 0, esp: 0, marca: 0, carga: null, golpe: -9, tiro: -9 }; // ord: '' la lleva la IA · 'atacar' hasta limpiar la zona · 'defender' hasta nueva orden
+  const u = { id: m.id++, k, b, f, x, y, a: b ? Math.PI : 0, vida: TIPOS[k].vida, rec: 0, listo: 0, pem: 0, e, ve: false, dx: null, dy: 0, blanco: 0, huye: false, anda: false, ord: '', hx: 0, hy: 0, lim: 0, esp: 0, marca: 0, carga: null, vuela: null, preso: 0, golpe: -9, tiro: -9 }; // ord: '' la lleva la IA · 'atacar' hasta limpiar la zona · 'defender' hasta nueva orden
   m.u.push(u); return u;
 }
 
@@ -152,8 +152,8 @@ export const PESO = { capital: 6, base: 6, torre: 2 }, pesa = (k, x, y, b) => [x
 export const territorio = (f, m) => linea([...terreno(m)[f].casas.map(([x, y], b) => pesa('base', x, y, b)), ...m.p.filter(p => p.f === f && p.b >= 0).map(p => pesaPunto(p.x, p.y, p.b)), ...m.u.filter(u => u.f === f && (!u.b || u.ve) && !(u.k in PESO && u.k !== 'torre')).map(u => pesa(u.k, u.x, u.y, u.b))]);
 
 export function crea({ dif = 1, semilla = 1, mapa = 0 } = {}) {
-  const m = { mapa: entre(mapa | 0, 0, MAPAS.length - 1), t: 0, n: 0, s: semilla | 0, dif: entre(dif | 0, 0, 2), id: 1, u: [], balas: [], misiles: [], ojos: [], sucesos: [], radio: [], fin: null,
-    cred: [500, 500], ener: [40, 20], cola: [{ o: [], t: [] }, { o: [], t: [] }], espera: [{ ofensiva: 90 }, { ofensiva: 130 }], ia: [{ quiere: {} }, { quiere: {}, poder: 70 }], auto: true, alarma: -99, asalto: null, marca: [null, null], vuelve: 0, duelo: 0, ev: null, prox: 95, ola: 14, olas: 0, salto: 70, saltos: 0, avisado: false, llegan: [], furia: [0, 0], era: '', vet: { o0: { n: 0, g: 0 }, o1: { n: 0, g: 0 }, t0: { n: 0, g: 0 }, t1: { n: 0, g: 0 } }, hitos: { misil: 0, orion: 0, caida: 0, combo: 0, esquivos: 0, esc: { o0: 0, o1: 0, t0: 0, t1: 0 } } };
+  const m = { mapa: entre(mapa | 0, 0, MAPAS.length - 1), t: 0, n: 0, s: semilla | 0, dif: entre(dif | 0, 0, 2), id: 1, u: [], balas: [], misiles: [], cercos: [], ojos: [], sucesos: [], radio: [], fin: null,
+    cred: [500, 500], ener: [40, 20], cola: [{ o: [], t: [] }, { o: [], t: [] }], espera: [{ ofensiva: 90 }, { ofensiva: 130 }], ia: [{ quiere: {} }, { quiere: {}, poder: 70 }], auto: true, alarma: -99, asalto: null, marca: [null, null], vuelve: 0, duelo: 0, ev: null, prox: 95, ola: 14, olas: 0, salto: 70, saltos: 0, avisado: false, llegan: [], furia: [0, 0], era: '', vet: { o0: { n: 0, g: 0 }, o1: { n: 0, g: 0 }, t0: { n: 0, g: 0 }, t1: { n: 0, g: 0 } }, hitos: { misil: 0, cerco: 0, orion: 0, caida: 0, combo: 0, esquivos: 0, esc: { o0: 0, o1: 0, t0: 0, t1: 0 } } };
   m.p = FRENTES.flatMap(f => terreno(m)[f].puntos.map(([x, y, rol]) => ({ f, x, y, rol, cap: 0, b: -1 })));
   for (const b of [0, 1]) {
     const s = b ? -1 : 1;
@@ -189,6 +189,65 @@ function manda(m, us, x, y, ord, huye = false) {
 }
 function destina(m, u, x, y, ord, huye) { u.dx = u.hx = entre(x, 40, ANCHO - 40); u.dy = u.hy = entre(y, 40, ALTO - 40); u.ord = ord; u.huye = huye; u.esp = u.marca = 0; u.lim = plazo(m, u); }
 
+/* ---------- El Cerco ----------
+   Una o dos escuadras vuelan por el trazo del comandante y dejan una estela. Al cerrarse, lo que quede dentro revienta. Los cazas que la cruzan arden y la desgastan; una nave grande la corta de golpe, salvo que esté apagada con el PEM.
+   shortcut: solo en órbita y solo lo pide el jugador; cuando el Coro también cerque, comandante() usará esta misma orden */
+export const CERCO = { v: 640, d: 520, espera: 14, corte: 7, min: 900, max: 5200, naves: 6, ener: 3, roce: .4 }; // ener: energía por baja · roce: parte del daño que reciben mientras vuelan · d: daño por compra, como el misil · espera y corte: segundos hasta el siguiente si se cierra o si lo cortan · min y max: largo del contorno
+const tramoL = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), mide = p => { let l = 0; for (let i = 1; i < p.length; i++) l += tramoL(p[i], p[i - 1]); return l; };
+export function camino(p, h) { // el mismo trazo, con los puntos a la misma distancia unos de otros
+  const L = mide(p), n = Math.max(1, Math.ceil(L / h)), r = [p[0]]; let i = 1, a = 0;
+  for (let k = 1; k < n; k++) { const q = L * k / n; let d = tramoL(p[i], p[i - 1]); while (a + d < q && i < p.length - 1) { a += d; i++; d = tramoL(p[i], p[i - 1]); } const t = d ? Math.min(1, (q - a) / d) : 0; r.push([p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t]); }
+  r.push(p.at(-1)); return r;
+}
+export function dentro(p, x, y) { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const [a, b] = p[i], [e, f] = p[j]; if (b > y !== f > y && x < (e - a) * (y - b) / (f - b) + a) c = !c; } return c; }
+function bucle(p) { // si el trazo se cruza a sí mismo, el bucle más largo que forma
+  let r = null; for (let i = 0; i < p.length - 3; i++) for (let j = p.length - 2; j > i + 1 + (r ? r.length - 2 : 0); j--) {
+    const [ax, ay] = p[i], bx = p[i + 1][0] - ax, by = p[i + 1][1] - ay, [cx, cy] = p[j], dx = p[j + 1][0] - cx, dy = p[j + 1][1] - cy, q = bx * dy - by * dx; if (!q) continue;
+    const t = ((cx - ax) * dy - (cy - ay) * dx) / q, u = ((cx - ax) * by - (cy - ay) * bx) / q; if (t >= 0 && t <= 1 && u >= 0 && u <= 1) { r = [[ax + bx * t, ay + by * t], ...p.slice(i + 1, j + 1)]; break; }
+  } return r;
+}
+// lo usan la simulación y las dos pantallas mientras se dibuja. Uno o dos trazos -> { alas, poli }, o null si no rodean nada
+export function trazo(cs) {
+  if (!cs.length || cs.some(c => c.length < 2 || mide(c) > CERCO.max * 1.5)) return null; let [A, B] = cs.map(c => camino(c, 40)), poli;
+  if (B) { const cara = tramoL(A[0], B[0]) + tramoL(A.at(-1), B.at(-1)), fila = tramoL(A[0], B.at(-1)) + tramoL(A.at(-1), B[0]); if (Math.min(cara, fila) > .4 * (mide(A) + mide(B))) return null; poli = [...A, ...(cara <= fila ? [...B].reverse() : B)]; }
+  else { const r = bucle(A), L = mide(A); if (r && mide(r) > L / 2 || r && tramoL(A[0], A.at(-1)) > .35 * L) A = r; else if (tramoL(A[0], A.at(-1)) > .35 * L) return null; poli = A = camino([...A, A[0]], 40); }
+  let s = 0; for (let i = 0; i < poli.length; i++) { const [x, y] = poli[i], [a, b] = poli[(i + 1) % poli.length]; s += x * b - a * y; }
+  const L = mide([...poli, poli[0]]); return L >= CERCO.min && L <= CERCO.max && Math.abs(s) / 2 > .03 * L * L ? { alas: B ? [A, B] : [A], poli } : null; // una ida y vuelta casi recta no rodea nada
+}
+const puedeVolar = u => u.f === 'o' && TIPOS[u.k].v >= 90 && !TIPOS[u.k].cura && !TIPOS[u.k].kami && u.k !== 'as' && !u.vuela && !u.carga && u.pem <= 0;
+function abreCerco(m, b, us, T) { // us: las naves de cada trazo
+  const lista = u => (m.espera[b]['cerco' + u.e] || 0) <= m.t, vale = us.map(g => g.filter(puedeVolar)), listas = vale.map(g => g.filter(lista)), van = listas.flatMap((g, i) => g.length < CERCO.naves ? [] : [[g, i]]);
+  if (!van.length) return vale.some(g => g.length >= CERCO.naves) ? 'La estela de esa escuadra aún recarga' : 'Hacen falta al menos seis cazas o fragatas en la escuadra';
+  const P = T.alas.length > 1 ? camino([...T.poli, T.poli[0]], 40) : T.poli, mitad = P.length >> 1, ps = van.length < 2 ? [P] : T.alas.length > 1 ? T.alas : [P.slice(0, mitad + 1), P.slice(mitad).reverse()]; // si solo hay una escuadra, hace la vuelta entera; con dos y un trazo, media cada una
+  const n = van.reduce((s, [g]) => s + g.length, 0), res = 14 + Math.round(n / 3), c = { b, f: 'o', poli: T.poli, x: T.poli.reduce((s, q) => s + q[0], 0) / T.poli.length, y: T.poli.reduce((s, q) => s + q[1], 0) / T.poli.length, dura: Math.max(...ps.map(mide)) / CERCO.v, t: 0, res, res0: res, dados: [], n: 0, sale: false, alas: [] };
+  van.forEach(([g], j) => { const p = ps[j], e = g[0].e; c.alas.push({ e, p }); m.espera[b]['cerco' + e] = Infinity; c.t = Math.min(c.t, -.5, -Math.hypot(g.reduce((s, u) => s + u.x, 0) / g.length - p[0][0], g.reduce((s, u) => s + u.y, 0) / g.length - p[0][1]) / 900); g.forEach((u, i) => { u.vuela = { c, j, i }; u.ord = 'atacar'; u.dx = null; u.esp = u.marca = 0; u.huye = false; }); });
+  m.cercos.push(c); m.sucesos.push({ k: 'traza', f: 'o', b, x: c.x, y: c.y, dura: c.dura - c.t }); if (!b) habla(m, van.length > 1 ? 'Escuadras' : ESCUADRAS.o[c.alas[0].e], van.length > 1 ? '¡En pinza! Cada una por su lado.' : 'Abrimos estela.', 'orden'); return '';
+}
+export const avance = c => entre(c.t / c.dura, 0, 1);
+function sitioEn(p, s) { const h = tramoL(p[0], p[1]) || 1, q = entre(s / h, 0, p.length - 1.001), i = q | 0, [x, y] = p[i], [x2, y2] = p[i + 1], a = Math.atan2(y2 - y, x2 - x), t = s < 0 ? s / h : q - i; return [x + (x2 - x) * t, y + (y2 - y) * t, a]; }
+function sigueEstela(m, u) { // en fila de tres detrás de la cabeza
+  const { c, j, i } = u.vuela, p = c.alas[j].p, [x, y, a] = sitioEn(p, avance(c) * mide(p) - (i / 3 | 0) * 34), l = (i % 3 - 1) * 28, dx = x - Math.sin(a) * l - u.x, dy = y + Math.cos(a) * l - u.y, d = Math.hypot(dx, dy) || 1, q = Math.min(d, 1050 * PASO);
+  u.x += dx / d * q; u.y += dy / d * q; u.hx = u.x; u.hy = u.y; u.anda = true; gira(u, d > 60 ? Math.atan2(dy, dx) : a, 14);
+}
+function cercos(m) {
+  for (const c of m.cercos) {
+    c.t += PASO; const k = avance(c), us = m.u.filter(u => u.vuela?.c === c), malos = m.u.filter(v => v.b !== c.b && v.f === c.f && v.vida > 0); let corta = us.some(u => u.pem <= 0) ? null : [c.x, c.y];
+    if (c.t > 0) for (const v of malos) {
+      if (corta || !v.ve || v.pem > 0 || c.dados.includes(v.id)) continue; const T = TIPOS[v.k], r2 = (T.r * .6 + 16) ** 2, z = c.alas.find(({ p }) => { for (let i = 0, n = k * (p.length - 1); i <= n; i++) if ((p[i][0] - v.x) ** 2 + (p[i][1] - v.y) ** 2 < r2) return true; return false; }); if (!z) continue;
+      c.dados.push(v.id); c.res -= T.r < 25 ? 1 : T.r < 45 ? 3 : Infinity; m.sucesos.push({ k: 'arde', f: c.f, x: v.x, y: v.y, b: c.b }); if (T.r < 45) hiere(m, v, CERCO.d / 2 / grupo(v.k), c.b ? '' : 'o' + z.e); if (c.res <= 0) corta = [v.x, v.y];
+    }
+    if (m.n % 6 === 0) { c.n = 0; for (const v of malos) if (dentro(c.poli, v.x, v.y)) { if (v.ve) c.n++; if (TIPOS[v.k].r < 45) v.preso = m.t + .25; } } // lo pequeño que queda dentro va frenado: lo que rodeas es lo que cae
+    if (!c.sale && k > .3) { c.sale = true; for (const v of malos) if (TIPOS[v.k].v && !v.carga && dentro(c.poli, v.x, v.y) && azar(m) < [.1, .2, .35][m.dif]) { const z = c.poli.reduce((a, q) => tramoL(q, [v.x, v.y]) < tramoL(a, [v.x, v.y]) ? q : a); manda(m, [v], z[0], z[1], '', true); } } // los atrapados se lanzan a cortarla, más cuanto más difícil
+    if (!corta && k < 1) continue;
+    c.fin = true; for (const u of us) u.vuela = null; for (const { e } of c.alas) m.espera[c.b]['cerco' + e] = m.t + (corta ? CERCO.corte : CERCO.espera);
+    if (corta) { m.sucesos.push({ k: 'corte', f: c.f, x: corta[0], y: corta[1], b: c.b, alas: c.alas.map(({ p }) => p.slice(0, Math.ceil(k * (p.length - 1)) + 1)) }); if (!c.b) habla(m, 'nilo', us.length ? 'Nos cortan la estela. Busca un hueco sin naves grandes y repite.' : 'Hemos perdido el ala que abría la estela.', 'peligro'); continue; }
+    const pinza = c.alas.length > 1, caen = [], toca = malos.filter(v => v.vida > 0 && dentro(c.poli, v.x, v.y)); for (const v of toca) { hiere(m, v, CERCO.d * (pinza ? 2 : 1) / grupo(v.k), c.b ? '' : 'o' + c.alas[0].e); if (v.vida <= 0) caen.push(v); }
+    const n = caen.length; m.ener[c.b] = Math.min(100, m.ener[c.b] + n * CERCO.ener); if (!c.b) m.hitos.cerco = Math.max(m.hitos.cerco, n); m.sucesos.push({ k: 'cerco', f: c.f, x: c.x, y: c.y, b: c.b, n, pinza, poli: c.poli, alas: c.alas.map(a => a.p) });
+    if (!c.b) habla(m, 'nilo', n ? `${pinza ? '¡Pinza cerrada!' : '¡Cerco cerrado!'} ${n} ${n > 1 ? 'bajas' : 'baja'} y ${n * CERCO.ener} de energía: ${lista(caen)}.` : toca.length ? `Cerco cerrado. ${toca.length} ${toca.length > 1 ? 'tocados' : 'tocado'}, ninguna baja.` : 'Cerco cerrado, pero dentro no había nadie.', n ? 'bien' : '', n);
+  }
+  m.cercos = m.cercos.filter(c => !c.fin);
+}
+
 /* ---------- órdenes ----------
    Única puerta de entrada. Lo que llega del móvil no es de fiar: aquí se comprueba todo. Devuelve '' o el motivo del rechazo. */
 export function orden(m, b, o) {
@@ -211,11 +270,11 @@ export function orden(m, b, o) {
     case 'esquivar': { // todas las que estén bajo un misil rival salen por el camino más corto y luego vuelven a lo suyo
       let n = 0;
       for (const z of m.misiles) if (z.b !== b) for (const u of m.u) {
-        const T = TIPOS[u.k], d = lejos(u, z), fuera = z.r + T.r * .5 + 40; if (u.b !== b || u.f !== z.f || !T.v || u.esp || u.pem > 0 || d >= fuera) continue;
+        const T = TIPOS[u.k], d = lejos(u, z), fuera = z.r + T.r * .5 + 40; if (u.b !== b || u.f !== z.f || !T.v || u.esp || u.vuela || u.pem > 0 || d >= fuera) continue;
         const a = d > 5 ? Math.atan2(u.y - z.y, u.x - z.x) : u.id; u.dx = entre(z.x + Math.cos(a) * fuera, 40, ANCHO - 40); u.dy = entre(z.y + Math.sin(a) * fuera, 40, ALTO - 40); u.huye = 2; u.esp = u.lim = m.t + z.t + .3; n++;
       }
       for (const z of m.u) if (z.b !== b && z.carga && !z.carga.va) for (const u of m.u) {
-        const c = z.carga, T = TIPOS[u.k]; if (u.b !== b || u.f !== z.f || !T.v || u.esp || u.pem > 0 || u.carga) continue; const l = enCalle(z.x, z.y, c.x, c.y, u.x, u.y), fuera = ancho(u.k) + 45; if (l === null || Math.abs(l) >= fuera) continue;
+        const c = z.carga, T = TIPOS[u.k]; if (u.b !== b || u.f !== z.f || !T.v || u.esp || u.vuela || u.pem > 0 || u.carga) continue; const l = enCalle(z.x, z.y, c.x, c.y, u.x, u.y), fuera = ancho(u.k) + 45; if (l === null || Math.abs(l) >= fuera) continue;
         const d = Math.hypot(c.x - z.x, c.y - z.y) || 1, s = (l < 0 ? -1 : 1) * (fuera - Math.abs(l)); u.dx = entre(u.x - (c.y - z.y) / d * s, 40, ANCHO - 40); u.dy = entre(u.y + (c.x - z.x) / d * s, 40, ALTO - 40); u.huye = 2; u.esp = u.lim = c.en + 1; n++;
       }
       if (n && !b) m.hitos.esquivos++; return n ? '' : 'Nadie en peligro';
@@ -241,6 +300,11 @@ export function orden(m, b, o) {
       }
       if (!n) return 'No queda nadie a quien mandar'; m.espera[b].ofensiva = m.t + FURIA.espera; m.furia[b] = m.t + FURIA.dura; m.marca[b] = null; m.sucesos.push({ k: 'ofensiva', b, n });
       if (b) habla(m, 'nilo', `Ofensiva general del Coro: avanzan ${n} unidades a la vez. ¡Todos a cubierto!`, 'peligro'); else habla(m, 'kant', `¡Ofensiva general! ${n} unidades al ataque. ¡Ahora o nunca!`, 'bien', 3); return '';
+    }
+    case 'cerco': { // alas: uno o dos trazos, cada uno con sus naves. Un trazo con las dos escuadras se reparte: media vuelta cada una
+      if (o.f !== 'o') return 'El cerco solo se traza en órbita'; const cs = Array.isArray(o.alas) ? o.alas.slice(0, 2) : []; if (!cs.length || !cs.every(q => q && Array.isArray(q.ids) && Array.isArray(q.p) && q.p.length > 1 && q.p.length <= 200 && q.p.every(z => Array.isArray(z) && Number.isFinite(z[0]) && Number.isFinite(z[1])))) return 'Orden no válida';
+      const T = trazo(cs.map(q => q.p.map(([x, y]) => [entre(x, 40, ANCHO - 40), entre(y, 40, ALTO - 40)]))); if (!T) return 'La estela no se cierra: rodea a los enemigos y vuelve al principio';
+      const [A, B] = cs.map(q => { const s = new Set(q.ids.slice(0, 400)); return m.u.filter(u => u.b === b && s.has(u.id)); }); return abreCerco(m, b, B ? [A, B.filter(u => !A.includes(u))] : [0, 1].map(e => A.filter(u => u.e === e)), T);
     }
     case 'auto': { m.auto = !!o.si; return ''; }
     case 'producir': {
@@ -300,7 +364,7 @@ export const MEDALLAS = ['', 'bronce', 'plata', 'oro'];
 export const premio = m => [m.fin === 'victoria', !m.hitos.caida, (viva(m, 0, 'base')?.vida || 0) > TIPOS.base.vida / 2];
 
 function hiere(m, u, d, de) { // de: quién dispara, para el resumen
-  if (u.vida <= 0 || u.carga?.va) return;
+  if (u.vida <= 0 || u.carga?.va) return; if (u.vuela) d *= CERCO.roce;
   if (blindada(m, u)) { m.sucesos.push({ k: 'escudo', f: u.f, x: u.x, y: u.y }); return; }
   const antes = u.k === 'capital' ? tramo(u) : 0; u.vida -= u.k === 'capital' ? d * [.8, 1, 1.25][antes] : d; u.golpe = m.t;
   if (u.k === 'capital' && u.vida > 0 && tramo(u) > antes) { const n = tramo(u); m.sucesos.push({ k: 'rompe', f: u.f, x: u.x, y: u.y, b: u.b, n }); habla(m, u.b ? 'nilo' : 'kant', u.b ? ['', '¡Generadores del Coro destruidos! Su nave capital pierde el blindaje.', '¡Torretas fuera! Ya no dispara andanadas. ¡Al núcleo!'][n] : ['', 'Céfiro pierde los generadores. El casco va al descubierto.', 'Céfiro se queda sin torretas. ¡Solo queda el núcleo!'][n], u.b ? 'bien' : 'peligro', 2); }
@@ -366,6 +430,7 @@ function mueve(m, u, T, por) {
   if (u.carga) return embiste(m, u);
   if (T.cura && u.pem <= 0 && por.get(u.blanco)) { const v = por.get(u.blanco); if (lejos(u, v) < T.alc) v.vida = Math.min(TIPOS[v.k].vida, v.vida + T.cura * PASO); }
   if (u.pem > 0) { u.pem -= PASO; u.anda = false; return; }
+  if (u.vuela) return sigueEstela(m, u);
   if (u.esp && m.t >= u.esp) { u.esp = 0; u.huye = false; u.dx = null; if (u.ord === 'atacar') { u.dx = u.hx; u.dy = u.hy; u.lim = plazo(m, u); } } // ya ha caído: cada uno a lo suyo
   u.rec -= PASO;
   if ((m.n + u.id) % 9 === 0 || (u.blanco && !por.has(u.blanco))) u.blanco = elige(m, u, T)?.id || 0;
@@ -394,10 +459,10 @@ function mueve(m, u, T, por) {
   if (gx !== null && T.v) {
     const dx = gx - u.x, dy = gy - u.y, d = Math.hypot(dx, dy);
     if (d < 14 || (u.dx !== null && m.t > u.lim)) { if (u.dx !== null && !u.esp) { u.hx = u.x; u.hy = u.y; } u.dx = null; u.huye = false; }
-    else { const p = Math.min(d, T.v * (u.huye === 2 ? 2 : u.huye ? 1.15 : enFuria(m, u.b) ? FURIA.por : 1) * PASO); u.x += dx / d * p; u.y += dy / d * p; u.anda = true; if (!v) gira(u, Math.atan2(dy, dx), 5); }
+    else { const p = Math.min(d, T.v * (u.huye === 2 ? 2 : u.huye ? 1.15 : u.preso > m.t ? .25 : enFuria(m, u.b) ? FURIA.por : 1) * PASO); u.x += dx / d * p; u.y += dy / d * p; u.anda = true; if (!v) gira(u, Math.atan2(dy, dx), 5); }
   }
   if (gx === null && v && u.k === 'caza' && !u.esp && !(casa > 200)) { // los cazas no se paran a disparar: dan vueltas a su blanco, unos por cada lado
-    const a = Math.atan2(u.y - v.y, u.x - v.x) + (u.id % 2 ? .55 : -.55), R = T.alc * (.45 + u.id % 5 * .11) + TIPOS[v.k].r, dx = v.x + Math.cos(a) * R - u.x, dy = v.y + Math.sin(a) * R - u.y, d = Math.sqrt(dx * dx + dy * dy) || 1, p = Math.min(d, T.v * .7 * PASO); u.x += dx / d * p; u.y += dy / d * p; u.anda = true;
+    const a = Math.atan2(u.y - v.y, u.x - v.x) + (u.id % 2 ? .55 : -.55), R = T.alc * (.45 + u.id % 5 * .11) + TIPOS[v.k].r, dx = v.x + Math.cos(a) * R - u.x, dy = v.y + Math.sin(a) * R - u.y, d = Math.sqrt(dx * dx + dy * dy) || 1, p = Math.min(d, T.v * (u.preso > m.t ? .2 : .7) * PASO); u.x += dx / d * p; u.y += dy / d * p; u.anda = true;
   }
   if (v && !T.cura) gira(u, Math.atan2(v.y - u.y, v.x - u.x), 9);
 }
@@ -408,12 +473,12 @@ function separa(m) {
     const l = m.u.filter(u => u.f === f).sort((a, b) => a.x - b.x); // ordenadas de izquierda a derecha, cada una solo se compara con las de al lado
     for (let i = 0; i < l.length; i++) for (let j = i + 1, u = l[i], T = TIPOS[u.k]; j < l.length; j++) {
       const w = l[j], W = TIPOS[w.k]; if (w.x - u.x > T.r + 135) break; // 130 es el radio de la mayor
-      if (!T.v && !W.v || u.carga || w.carga) continue; const fijo = !T.v || !W.v, min = (T.r + W.r) * (fijo ? 1 : .85), dx = u.x - w.x, dy = u.y - w.y; if (dx <= -min || dy >= min || dy <= -min) continue;
+      if (!T.v && !W.v || u.carga || w.carga || u.vuela || w.vuela) continue; const fijo = !T.v || !W.v, min = (T.r + W.r) * (fijo ? 1 : .85), dx = u.x - w.x, dy = u.y - w.y; if (dx <= -min || dy >= min || dy <= -min) continue;
       const d = Math.sqrt(dx * dx + dy * dy) || .01; if (d >= min) continue; const e = (min - d) * (fijo ? 1 : .25), nx = dx / d, ny = dy / d;
       if (!fijo) { u.x += nx * e; u.y += ny * e; w.x -= nx * e; w.y -= ny * e; } else { const q = T.v ? u : w, s = T.v ? 1 : -1; q.x += s * (nx - ny * .4) * e; q.y += s * (ny + nx * .4) * e; } // el empujón lateral evita quedarse clavado de frente
     }
     // shortcut: rocas redondas y sueltas que se rodean resbalando; si algún día hay muros o pasillos, hará falta buscar caminos
-    for (const u of l) { const T = TIPOS[u.k]; if (!T.v || u.carga) continue; for (const [x, y, r] of terreno(m)[f].rocas) { const dx = u.x - x, dy = u.y - y, min = r + T.r * .8; if (dx >= min || dx <= -min || dy >= min || dy <= -min) continue; const d = Math.sqrt(dx * dx + dy * dy) || .01; if (d < min) { const e = min - d; u.x += (dx / d - dy / d * .6) * e; u.y += (dy / d + dx / d * .6) * e; } } u.x = entre(u.x, 30, ANCHO - 30); u.y = entre(u.y, 30, ALTO - 30); }
+    for (const u of l) { const T = TIPOS[u.k]; if (!T.v || u.carga || u.vuela) continue; for (const [x, y, r] of terreno(m)[f].rocas) { const dx = u.x - x, dy = u.y - y, min = r + T.r * .8; if (dx >= min || dx <= -min || dy >= min || dy <= -min) continue; const d = Math.sqrt(dx * dx + dy * dy) || .01; if (d < min) { const e = min - d; u.x += (dx / d - dy / d * .6) * e; u.y += (dy / d + dx / d * .6) * e; } } u.x = entre(u.x, 30, ANCHO - 30); u.y = entre(u.y, 30, ALTO - 30); }
   }
 }
 
@@ -477,7 +542,7 @@ export function paso(m) {
   }
   const por = new Map(m.u.map(u => [u.id, u]));
   for (const u of m.u) mueve(m, u, TIPOS[u.k], por);
-  separa(m);
+  separa(m); cercos(m);
   for (const b of m.balas) {
     const o = por.get(b.o); if (o?.vida > 0) { b.ox = o.x; b.oy = o.y; }
     const dx = b.ox - b.x, dy = b.oy - b.y, d = Math.hypot(dx, dy), p = b.v * PASO;
@@ -584,5 +649,6 @@ export function foto(m) {
     cola: Object.fromEntries(FRENTES.map(f => [f, m.cola[0][f].map(c => [c.k, R(100 - c.q / TIPOS[c.k].t * 100)])])),
     u: m.u.filter(u => !u.b || u.ve).map(u => [u.id, u.k, u.b, u.f, R(u.x), R(u.y), R(u.vida / TIPOS[u.k].vida * 100), u.e, blindada(m, u) ? 1 : 0, u.b ? '' : u.ord]),
     p: m.p.map(p => [p.f, p.x, p.y, p.b, R(p.cap * 100), p.rol]), rum: rumbos(m), mar: m.marca[0]?.id || 0, pre: m.marca[1]?.id || 0, pri: m.fin ? premio(m) : null, car: m.u.filter(u => u.b && u.carga && !u.carga.va).map(u => [R(u.x), R(u.y), R(u.carga.x), R(u.carga.y), u.carga.en - m.t, u.carga.rayo ? 1 : 0])[0] || null, ofe: [Math.max(0, Math.ceil((m.espera[0].ofensiva || 0) - m.t)), Math.max(0, Math.ceil(m.furia[0] - m.t))], asa: enAsalto(m, 0) || enAsalto(m, 1) ? [m.asalto.b, Math.ceil(m.asalto.fin - m.t)] : null,
-    ori: [viva(m, 0, 'as') ? 1 : 0, Math.max(0, Math.ceil((m.espera[0].carga || 0) - m.t)), Math.max(0, Math.ceil(m.vuelve - m.t))], ojos: m.ojos.filter(o => !o.b).map(o => [o.f, R(o.x), R(o.y), o.r]), mis: m.misiles.map(z => [z.f, R(z.x), R(z.y), z.r, z.t, z.b]) };
+    ori: [viva(m, 0, 'as') ? 1 : 0, Math.max(0, Math.ceil((m.espera[0].carga || 0) - m.t)), Math.max(0, Math.ceil(m.vuelve - m.t))], cer: m.cercos.filter(c => !c.b).map(c => [c.n, R(c.res / c.res0 * 100), R(avance(c) * 100), c.alas.map(a => [a.e, a.p.map(q => q.map(R))])]), est: [0, 1].map(e => m.espera[0]['cerco' + e] === Infinity ? -1 : Math.max(0, Math.ceil((m.espera[0]['cerco' + e] || 0) - m.t))), // est: segundos hasta la siguiente estela; -1 volando
+    ojos: m.ojos.filter(o => !o.b).map(o => [o.f, R(o.x), R(o.y), o.r]), mis: m.misiles.map(z => [z.f, R(z.x), R(z.y), z.r, z.t, z.b]) };
 }

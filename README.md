@@ -17,5 +17,6 @@ Cada punto sirve para algo: el silo da el misil, los radares dan vista y alcance
 - Móvil: `mando/movil.html` por la misma dirección. El servidor solo escucha en el equipo; al móvil se llega por Tailscale.
 - Sin móvil se manda directamente sobre la batalla: tocar o arrastrar tus naves, recuadro para elegir varias, y poderes y fábrica debajo. En la web abierta en un móvil, la batalla va arriba y los mandos abajo.
 - En la web, «Conectar el móvil» enseña un código QR: el móvil se enlaza directamente con el PC dentro de la misma wifi. El servicio público de PeerJS solo los presenta.
+- El Cerco (solo en órbita): dibuja con una escuadra un círculo alrededor de los enemigos, sobre la batalla o en el mapa del móvil. Al cerrarse, revienta lo de dentro y da energía. Una nave grande corta la estela, salvo que esté apagada con el PEM. Con dos dedos, o con un recuadro que coja a Alfa y Bravo, es una pinza y pega el doble.
 - `sim.js` reglas e IA · `pc.js` imagen · `movil.js` mando del móvil · `panel.js` botones comunes · `enlace.js`, `directo.js`, `qr.js` y `servidor.mjs` conexión.
 - Pruebas: `node --test mando/` · equilibrio: `node mando/prueba.mjs`.
