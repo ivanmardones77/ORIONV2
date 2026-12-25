@@ -1,4 +1,4 @@
-import { trazo, camino, avance, dentro as rodea, ANCHO, ALTO, PASO, TIPOS, PODERES, FRENTES, MAPAS, SUCESOS, ESCUADRAS, COLOR, ROLES, vista, alcanza, tormenta, galones, terreno, crea, paso, orden, foto, rumbos, viva, blindada, enAsalto, ancho, premio, MEDALLAS, choque, disputado, territorio, duelo, tramo, tropa, CARGA } from './sim.js';
+import { CERCO, CADENA, alCierre, queda as faltan, trazo, camino, avance, dentro as rodea, ANCHO, ALTO, PASO, TIPOS, PODERES, FRENTES, MAPAS, SUCESOS, ESCUADRAS, COLOR, ROLES, vista, alcanza, tormenta, galones, terreno, crea, paso, orden, foto, rumbos, viva, blindada, enAsalto, ancho, premio, MEDALLAS, choque, disputado, territorio, duelo, tramo, tropa, CARGA } from './sim.js';
 import { PASOS, creaGuia, avanza, anota } from './guia.js';
 import { enlace } from './enlace.js';
 import { A, $, $$, S, prepara as preparaPanel, pintaComun, pintaApoyo, pintaFabrica, ilumina } from './panel.js';
@@ -75,7 +75,7 @@ function conecta() {
 }
 $('#conectar').onclick = $('#bMov').onclick = conecta; $('#conecta button').onclick = () => { $('#conecta').hidden = true; };
 avisaEnlace();
-const envia = () => { if (m) S.F = foto(m); pinta(); if (!hilo.libre()) return; const van = av; av = []; hilo.manda(m ? { ...S.F, av: van, due: fotoDuelo(), gui: guia?.paso ? { id: guia.paso.id, foco: guia.paso.foco, txt: guia.paso.txt } : null } : { menu: true }).then(ok => { if (!ok) av = [...van, ...av].slice(-20); }); }; setInterval(envia, 200);
+const envia = () => { if (m) S.F = foto(m); pinta(); if (!hilo.libre()) return; const van = av; av = []; hilo.manda(m ? { ...S.F, len: F === 'o', av: van, due: fotoDuelo(), gui: guia?.paso ? { id: guia.paso.id, foco: guia.paso.foco, txt: guia.paso.txt } : null } : { menu: true }).then(ok => { if (!ok) av = [...van, ...av].slice(-20); }); }; setInterval(envia, 200);
 // los dos ases frente a frente: la batalla se para, el vídeo va aquí y el botón, en la tableta
 function abreDuelo(s) {
   if (!listos() || m.fin) return; const b = m; enfoca(s, 6);
@@ -107,7 +107,7 @@ $('#sinGuia').onclick = () => { guia = null; $('#guia').hidden = true; aprendida
 function resumen(v) {
   const H = m.hitos, [e, n] = Object.entries(H.esc).sort((a, b) => b[1] - a[1])[0], P = premio(m), un = (k, s, p) => k ? `${k} ${k > 1 ? p : s}` : 'ninguno', caja = $('#resumen'), M = v ? MEDALLAS[P.filter(Boolean).length] : '';
   const fila = (a, b) => { const d = document.createElement('div'), t = document.createElement('dt'), q = document.createElement('dd'); t.textContent = a; q.textContent = b; d.append(t, q); return d; };
-  caja.querySelector('dl').replaceChildren(fila('Mejor misil', un(H.misil, 'baja', 'bajas').replace('ninguno', 'sin bajas')), fila('Mejor cerco', un(H.cerco, 'baja', 'bajas')), fila('Derribos de ORION', un(H.orion, 'enemigo', 'enemigos')), fila('Escuadra más valiosa', n ? `${ESCUADRAS[e[0]][+e[1]]}, ${un(n, 'derribo', 'derribos')}` : 'ninguna'), fila('Combos con PEM', un(H.combo, 'acierto', 'aciertos')), fila('Ataques esquivados', un(H.esquivos, 'vez', 'veces')));
+  caja.querySelector('dl').replaceChildren(fila('Mejor misil', un(H.misil, 'baja', 'bajas').replace('ninguno', 'sin bajas')), fila('Mejor cerco', un(H.cerco, 'baja', 'bajas') + (H.cadena > 1 ? `, cadena de ${H.cadena}` : '')), fila('Derribos de ORION', un(H.orion, 'enemigo', 'enemigos')), fila('Escuadra más valiosa', n ? `${ESCUADRAS[e[0]][+e[1]]}, ${un(n, 'derribo', 'derribos')}` : 'ninguna'), fila('Combos con PEM', un(H.combo, 'acierto', 'aciertos')), fila('Ataques esquivados', un(H.esquivos, 'vez', 'veces')));
   caja.querySelector('#medalla').className = M; caja.querySelector('b').textContent = M ? `Medalla de ${M}` : 'Sin medalla: hay que ganar';
   caja.querySelector('ul').replaceChildren(...['Ganar la batalla', 'Que ORION no caiga', 'Acabar con más de media base'].map((t, i) => { const l = document.createElement('li'); l.className = P[i] ? 'si' : ''; l.textContent = `${P[i] ? 'Hecho' : 'Falta'}: ${t}`; return l; }));
 }
@@ -120,7 +120,7 @@ for (const b of $$('#centro nav button')) b.onclick = () => { auto = false; fren
 $('#bCam').onclick = () => { auto = !auto; fijo = 0; botones(); }; $('#bSon').onclick = () => { mudo = !mudo; musica(tema); botones(); }; $('#bPau').onclick = () => { pausa = !pausa; botones(); };
 const teclas = new Set(); addEventListener('keyup', e => teclas.delete(e.code)); addEventListener('blur', () => teclas.clear());
 addEventListener('keydown', e => { if (!m || m.fin || e.ctrlKey || e.metaKey) return; if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('#bPau').click(); } else if (e.code === 'KeyQ') { auto = false; frente(F === 'o' ? 't' : 'o'); botones(); } else if (e.code === 'KeyC') $('#bCam').click(); else if (e.code === 'Escape') { if (!$('#conecta').hidden) $('#conecta').hidden = true; else if (S.apoyo) S.apoyo = null; else { S.sel = null; caja = []; } pinta(); }
-  else if (e.code === 'KeyE' && !$('#esquiva').hidden) $('#esquiva').click(); else if (!$('#panel').hidden && ATAJO[e.code]) $(`#panel [data-id=${ATAJO[e.code]}]`)?.click(); else teclas.add(e.code); });
+  else if (e.code === 'KeyE' && !$('#esquiva').hidden) $('#esquiva').click(); else if (e.code === 'KeyE' && !e.repeat && alCierre(m)) manda({ t: 'remate' }); else if (!$('#panel').hidden && ATAJO[e.code]) $(`#panel [data-id=${ATAJO[e.code]}]`)?.click(); else teclas.add(e.code); });
 const libre = () => { if (auto) { auto = false; botones(); } fijo = 0; };
 
 /* ---------- mandar sobre la batalla ----------
@@ -150,8 +150,9 @@ C.onpointerdown = e => {
   if (dedos.size === 2 && F === 'o' && gesto?.u && !gesto.boton) { // un dedo en cada escuadra: pinza
     const q = mundo(e.clientX, e.clientY), u = bajo(q, 22, u => mia(u) && u.e !== gesto.u.e); if (u) { gesto.dos = { id: e.pointerId, e: u.e, p: [[q.x, q.y]] }; if (gesto.que === 'toque') { gesto.que = 'orden'; S.sel = 'o' + gesto.u.e; caja = []; } return; }
   }
+  const toca = !!alCierre(m), remata = F === 'o' && !S.apoyo && !e.button && (toca || m.cercos.some(c => !c.b && faltan(c) < CERCO.toque) || performance.now() - revento < 400); if (remata && toca) manda({ t: 'remate' }); // cuenta el instante de pulsar; si además arrastra, sigue siendo un trazo nuevo
   if (dedos.size > 1) { gesto = { que: 'zoom', d: junta(), z: cam.z }; return; }
-  const tacto = e.pointerType === 'touch', p = mundo(e.clientX, e.clientY), ya = new Set(elegidas()); gesto = { que: 'toque', trazo: [[p.x, p.y]], x: e.clientX, y: e.clientY, p, tacto, boton: e.button, px: tacto ? 26 : 14, u: S.apoyo || e.button ? null : bajo(p, tacto ? 22 : 8, mia) || bajo(p, 40, u => ya.has(u)) }; // la escuadra ya elegida se agarra también por los huecos
+  const tacto = e.pointerType === 'touch', p = mundo(e.clientX, e.clientY), ya = new Set(elegidas()); gesto = { que: 'toque', remata, trazo: [[p.x, p.y]], x: e.clientX, y: e.clientY, p, tacto, boton: e.button, px: tacto ? 26 : 14, u: S.apoyo || e.button ? null : bajo(p, tacto ? 22 : 8, mia) || bajo(p, 40, u => ya.has(u)) }; // la escuadra ya elegida se agarra también por los huecos
 };
 C.onpointermove = e => {
   raton = [e.clientX, e.clientY]; const G = gesto; if (!G || !m) return; const [ax, ay] = dedos.get(e.pointerId) || raton; dedos.set(e.pointerId, raton);
@@ -171,6 +172,7 @@ const suelta = e => { dedos.delete(e.pointerId); const G = gesto; if (dedos.size
 C.onpointercancel = suelta; C.onpointerleave = () => { if (!gesto) raton = null; };
 C.onpointerup = e => {
   const G = suelta(e); if (!G || !m || m.fin || enEscena()) return; const p = mundo(e.clientX, e.clientY), q = C.getBoundingClientRect(), dentro = e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom; // soltar fuera cancela
+  if (G.que === 'toque' && G.remata) return;
   if (G.que === 'toque' || G.que === 'apunta') {
     if (S.apoyo) { if (G.boton) S.apoyo = null; else if (dentro) dispara(p); }
     else { const v = !G.boton && bajo(G.p, G.tacto ? 22 : 8, mia), malo = bajo(G.p, G.px, u => u.b); if (v && !(malo && Math.hypot(malo.x - p.x, malo.y - p.y) < Math.hypot(v.x - p.x, v.y - p.y))) { S.sel = v.f + v.e; caja = []; suena('blip', .3, 0); } else toca(G.p, G.px); }
@@ -237,15 +239,20 @@ function sucesos() {
     else if (s.k === 'rompe') { if (!m.fin && guiada()) enfoca(s, 4); partes(s.n - 1).forEach(([dx, dy], i) => { fx.push({ f: s.f, x: s.x + dx, y: s.y + dy, r: 150, t: -i * .22, v: 1.3 }, { f: s.f, x: s.x + dx, y: s.y + dy, r: 260, t: -i * .22, v: 1.2, onda: true }); }); letras.push({ f: s.f, x: s.x, y: s.y + 270, txt: s.n > 1 ? 'Torretas destruidas' : 'Generadores destruidos', c: s.b ? '#ffd76a' : '#ff8a7a', t: 0 }); suena('explodeBig', .9, 0, .8); if (aqui) golpe(9, 26); }
     else if (s.k === 'parte') { if (s.txt) letras.push({ f: s.f, x: s.x, y: s.y - 70, txt: s.txt, c: !s.b ? '#8fe6ff' : s.n ? '#ff8a7a' : '#8dffb0', t: 0 }); if (aqui && s.n) golpe(s.n, 12); }
     else if (s.k === 'asalto') { suena('bossWarn', .7, 0); musica('asalto'); const c = terreno(m).t.casas[1 - s.b]; cita = { f: 't', x: c[0], y: c[1], t: antes + 3600 }; pideCine('victoria', 'derrota'); const b = m; if (s.b) setTimeout(() => { if (m === b && !m.fin && !pausa) caeCapital(); }, 1300); } // primero se ve caer la nave; luego, la base que hay que aguantar
-    else if (s.k === 'bum') { if (s.r < 100 || s.f === 'o') { for (const lado of s.f === 'o' && s.r > 40 ? [-1, 1] : [0]) restos.push({ f: s.f, x: s.x, y: s.y, a: s.a, u: s.u, b: s.b, g: Math.random() - .5, t: 0, lado }); while (restos.length > 110) restos.shift(); } if (s.r > 40 && s.f === 'o') fx.push({ f: 'o', x: s.x, y: s.y, r: s.r > 100 ? 1100 : s.r * 4.5, t: 0, v: s.r > 100 ? .55 : 1, onda: true }); const gran = s.r > 100; if (!s.b) bajas++; if (TIPOS[s.u].v && s.u !== 'as' && !s.solo) { const q = s.b ? s.de && s.de !== 'as' ? ESCUADRAS[s.de[0]][+s.de[1]] : s.de ? 'ORION' : 'Defensas' : 'Perdemos', k = `${s.b}|${q}|${s.u}`; cuenta[k] = (cuenta[k] || 0) + 1; } for (let i = 0; i < (gran ? 14 : s.r > 80 ? 7 : s.r > 40 ? 3 : 1); i++) fx.push({ f: s.f, x: s.x + (s.r > 40 ? (Math.random() - .5) * s.r * 2.2 : 0), y: s.y + (s.r > 40 ? (Math.random() - .5) * s.r * 2.2 : 0), r: gran ? 170 : s.r > 40 ? s.r * 1.6 : s.r * 3.2, t: -i * .12, v: 1.5 }); if (s.f === 't') quema(s, s.r * 1.7); if (aqui) { suena(s.r > 40 ? 'explodeBig' : 'explode', .4); sacude = Math.max(sacude, gran ? 26 : s.r > 80 ? 16 : s.r > 40 ? 7 : 0); } if (gran && aqui) golpe(9, 30); if (gran && !m.fin) enfoca(s, 5); }
+    else if (s.k === 'bum') { if (s.r < 100 || s.f === 'o') { for (const lado of s.f === 'o' && s.r > 40 ? [-1, 1] : [0]) restos.push({ f: s.f, x: s.x, y: s.y, a: s.a, u: s.u, b: s.b, g: Math.random() - .5, t: 0, lado }); while (restos.length > 150) restos.shift(); } if (s.r > 40 && s.f === 'o') fx.push({ f: 'o', x: s.x, y: s.y, r: s.r > 100 ? 1100 : s.r * 4.5, t: 0, v: s.r > 100 ? .55 : 1, onda: true }); const gran = s.r > 100; if (!s.b) bajas++; if (TIPOS[s.u].v && s.u !== 'as' && !s.solo) { const q = s.b ? s.de && s.de !== 'as' ? ESCUADRAS[s.de[0]][+s.de[1]] : s.de ? 'ORION' : 'Defensas' : 'Perdemos', k = `${s.b}|${q}|${s.u}`; cuenta[k] = (cuenta[k] || 0) + 1; } for (let i = 0; i < (gran ? 14 : s.r > 80 ? 7 : s.r > 40 ? 3 : 1); i++) fx.push({ f: s.f, x: s.x + (s.r > 40 ? (Math.random() - .5) * s.r * 2.2 : 0), y: s.y + (s.r > 40 ? (Math.random() - .5) * s.r * 2.2 : 0), r: gran ? 170 : s.r > 40 ? s.r * 1.6 : s.r * 3.2, t: -i * .12, v: 1.5 }); if (s.f === 't') quema(s, s.r * 1.7); if (aqui) { suena(s.r > 40 ? 'explodeBig' : 'explode', .4); sacude = Math.max(sacude, gran ? 26 : s.r > 80 ? 16 : s.r > 40 ? 7 : 0); } if (gran && aqui) golpe(9, 30); if (gran && !m.fin) enfoca(s, 5); }
     else if (s.k === 'misil') { if (s.txt) letras.push({ f: s.f, x: s.x, y: s.y - 60, txt: s.txt, c: s.b ? (s.txt[0] === '¡' ? '#8dffb0' : '#ff8a7a') : '#ffd76a', t: 0 }); if (aqui) { golpe(s.n, 30); destello = calma ? 0 : s.n > 2 ? 1 : .45; } fx.push({ f: s.f, x: s.x, y: s.y, r: s.r, t: 0, v: .5, orbital: true }, { f: s.f, x: s.x, y: s.y, r: s.r * 1.3, t: 0, v: 1.2, aro: '#ffd76a' }); if (s.f === 't') quema(s, s.r * 1.5); if (aqui) { suena('explodeBig', .9, 0); if (s.n > 2) callado = performance.now() + 1100; } }
     else if (s.k === 'traza') { if (guiada() || red.moviles) { enfoca(s, s.dura + 1.6); cam.e = .62; } if (aqui) { suena('boost', .6, 0); suena('charged', .4, 0); } }
     else if (s.k === 'arde') { fx.push({ f: s.f, x: s.x, y: s.y, r: 46, t: 0, v: 2 }); if (aqui) suena('hit', .3, 60); }
     else if (s.k === 'corte') { letras.push({ f: s.f, x: s.x, y: s.y - 60, txt: '¡Estela cortada!', c: '#ff8a7a', t: 0 }); fx.push({ f: s.f, alas: s.alas, t: 0, v: 1.6, rota: true }, { f: s.f, x: s.x, y: s.y, r: 170, t: 0, v: 1.6, aro: '#ff5a4d' }); if (aqui) { suena('emp', .6, 0, .7); suena('hit', .6, 0, .6); sacude = Math.max(sacude, 10); } }
-    else if (s.k === 'cerco') { // el premio: cuantos más caen, más grande todo
-      letras.push({ f: s.f, x: s.x, y: s.y - 40, txt: s.n ? `${s.pinza ? '¡PINZA!' : '¡CERCO!'} ${s.n}` : 'Cerco vacío', c: s.n ? '#ffd76a' : '#dfe6f2', t: 0, g: s.n ? Math.min(2.8, 1.5 + s.n * .07) : 1 }); fx.push({ f: s.f, poli: s.poli, t: 0, v: .95, cerco: true }, { f: s.f, x: s.x, y: s.y, r: 620, t: 0, v: 1.1, onda: true });
+    else if (s.k === 'cierra') { if (aqui) callado = performance.now() + 1500; } // silencio hasta que reviente
+    else if (s.k === 'remate') { fx.push({ f: s.f, x: s.x, y: s.y, r: s.bien ? 520 : 200, t: 0, v: 1.6, aro: s.bien ? '#fff' : '#9aa7bd' }); if (!s.bien) letras.push({ f: s.f, x: s.x, y: s.y - 110, txt: 'Demasiado pronto', c: '#dfe6f2', t: .4 }); if (aqui) { const q = callado; callado = 0; suena(s.bien ? 'parry' : 'beep', s.bien ? .8 : .25, 0, s.bien ? 1.3 : .8); callado = q; } }
+    else if (s.k === 'cadena') { letras.push({ f: s.f, x: cam.x, y: cam.y - 60, txt: `Cadena de ${s.n}: ${s.bajas} bajas`, c: '#8dffb0', t: 0, g: 1.2 }); if (aqui) suena('achievement', .6, 0); }
+    else if (s.k === 'cerco') { // el premio: cuantos más caen, más grande todo; con cada eslabón, más agudo y más restos
+      revento = performance.now(); if (aqui) callado = 0; const agudo = 1 + (s.por - 1) * .14; if (s.por > 1 && s.n) letras.push({ f: s.f, x: s.x, y: s.y + 90, txt: `Cadena ×${s.por}`, c: '#fff3cf', t: 0, g: 1.3 }); for (let i = 1; i < s.por; i++) fx.push({ f: s.f, x: s.x, y: s.y, r: 620 + i * 220, t: -i * .16, v: 1.1, onda: true });
+      letras.push({ f: s.f, x: s.x, y: s.y - 40, txt: s.n ? `${s.perfecto ? '¡PERFECTO!' : s.pinza ? '¡PINZA!' : '¡CERCO!'} ${s.n}` : 'Cerco vacío', c: s.n ? '#ffd76a' : '#dfe6f2', t: 0, g: s.n ? Math.min(2.8, 1.5 + s.n * .07) : 1 }); fx.push({ f: s.f, poli: s.poli, t: 0, v: .95, cerco: true }, { f: s.f, x: s.x, y: s.y, r: 620, t: 0, v: 1.1, onda: true });
       const xs = s.poli.map(q => q[0]), ys = s.poli.map(q => q[1]), [x0, y0, w, h] = [Math.min(...xs), Math.min(...ys), Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)]; for (let i = 0; i < 26; i++) { const x = x0 + Math.random() * w, y = y0 + Math.random() * h; if (rodea(s.poli, x, y)) fx.push({ f: s.f, x, y, r: 60 + Math.random() * 90, t: -Math.random() * .5, v: 1.7 }); }
-      if (aqui) { golpe(s.n, 14 + Math.min(24, s.n * 2)); destello = calma ? 0 : s.n > 2 ? .8 : .35; suena('explodeBig', .9, 0, s.pinza ? .75 : 1); suena('saber', .6, 0); if (s.n > 5) { suena('achievement', .6, 0); callado = performance.now() + 700; } } }
+      for (let i = 0; i < Math.min(8, s.n) * (s.por - 1 + s.perfecto); i++) { const a = Math.random() * 7, d = 40 + Math.random() * w * .45; restos.push({ f: s.f, x: s.x + Math.cos(a) * d, y: s.y + Math.sin(a) * d, a, u: 'caza', b: 1, g: Math.random() - .5, t: Math.random() * .3, lado: 0 }); } restos = restos.slice(-150);
+      if (aqui) { golpe(s.n, 14 + Math.min(24, s.n * 2)); destello = calma ? 0 : s.n > 2 ? .8 : .35; suena('explodeBig', 1, 0, s.pinza ? .75 : 1); suena('saber', .6, 0, agudo); if (s.n > 5 || s.por > 1) { suena('achievement', .6, 0, agudo); callado = performance.now() + 700; } } }
     else if (s.k === 'evento') { suena(s.que === 'tormenta' ? 'emp' : 'radio', .5, 0); if (s.f && guiada() && antes > fijo) enfoca(s, 3); }
     else if (s.k === 'botin') { letras.push({ f: s.f, x: s.x, y: s.y - 80, txt: s.txt, c: s.b ? '#ff8a7a' : '#8dffb0', t: 0 }); fx.push({ f: s.f, x: s.x, y: s.y, r: 230, t: 0, v: 1, aro: s.b ? '#ff5a4d' : '#8dffb0' }); if (!s.b) suena('achievement', .5, 0); }
     else if (s.k === 'galon') { suena('achievement', .5, 0); const u = m.u.find(u => !u.b && u.f + u.e === s.esc && u.k !== 'as'); if (u) letras.push({ f: u.f, x: u.x, y: u.y - 60, txt: `¡${ESCUADRAS[u.f][u.e]} sube!`, c: '#ffd76a', t: 0 }); }
@@ -324,6 +331,10 @@ function columna(x, y, r, q, v, ya) { g.globalCompositeOperation = 'lighter'; g.
 const senda = p => { g.beginPath(); g.moveTo(...p[0]); for (let i = 1; i < p.length; i++) g.lineTo(...p[i]); };
 // la estela: por delante, el camino que falta; por detrás, el fuego, que se vuelve rojo y se afina según la van desgastando
 function pintaCerco(c, alfa, ya) {
+  if (c.presa) { // cerrado: se apaga todo, el lazo se encoge y el centro se enciende
+    const q = Math.max(0, Math.min(1, (c.t - c.dura + (alfa - 1) * PASO) / CERCO.cae)), e = 1 - q * .5, P = c.poli.map(([x, y]) => [c.x + (x - c.x) * e, c.y + (y - c.y) * e]); g.fillStyle = `rgba(5,8,19,${.3 + .4 * q})`; g.fillRect(-1700, -1700, ANCHO + 3400, ALTO + 3400);
+    g.globalCompositeOperation = 'lighter'; senda(P); g.closePath(); g.fillStyle = `rgba(255,214,130,${.12 + .4 * q * q})`; g.fill(); g.strokeStyle = '#ff9a2a'; g.globalAlpha = .5; g.lineWidth = 46; g.stroke(); g.globalAlpha = 1; g.strokeStyle = '#fff'; g.lineWidth = 10 + 12 * q; g.stroke(); sprite(BALA[0], c.x, c.y, 120 + 620 * q * q, null); g.globalCompositeOperation = 'source-over'; return;
+  }
   const k = Math.max(0, Math.min(1, (c.t + (alfa - 1) * PASO) / c.dura)), v = Math.max(0, c.res / c.res0), [a, b] = v > .7 ? ['#ff9a2a', '#fff3cf'] : v > .4 ? ['#ff7a1a', '#ffd9a0'] : ['#ff2f1f', '#ffb0a0'], late = calma ? 1 : .88 + Math.random() * .24;
   g.fillStyle = `rgba(255,200,90,${.05 + .16 * k * k})`; senda(c.poli); g.closePath(); g.fill(); g.lineCap = 'round'; g.lineJoin = 'round';
   for (const { p } of c.alas) {
@@ -332,7 +343,7 @@ function pintaCerco(c, alfa, ya) {
     senda([...p.slice(0, i + 1), punta]); for (const [w, col, al] of [[64, a, .22], [28, a, .6], [9, b, 1]]) { g.globalAlpha = al; g.strokeStyle = col; g.lineWidth = w * (.45 + .55 * v) * late; g.stroke(); } g.globalAlpha = 1; sprite(BALA[0], ...punta, 150 * late, null); g.globalCompositeOperation = 'source-over';
   }
 }
-let pintado = 0;
+let pintado = 0, revento = 0; // revento: cuándo estalló el último cerco; un toque que llegue tarde no debe dar una orden
 function dibuja(alfa, ya) {
   const p = devicePixelRatio, W = C.clientWidth * p | 0, H = C.clientHeight * p | 0; if (C.width !== W || C.height !== H) { C.width = W; C.height = H; }
   const s = esc(), sx = calma ? 0 : (Math.random() - .5) * sacude, sy = calma ? 0 : (Math.random() - .5) * sacude, ox = W / 2 - cam.x * s + sx * p, oy = H / 2 - cam.y * s + sy * p;
@@ -409,7 +420,10 @@ function dibuja(alfa, ya) {
   }
   for (const z of marcas) if (z.f === F) { const c = z.d ? '#8dffb0' : '#ffd76a'; g.globalAlpha = z.t; aro(z.x, z.y, 40 + 90 * z.t, c, 6); aro(z.x, z.y, 14, c, 6); g.globalAlpha = 1; }
   for (const l of letras) if (l.f === F) { g.globalAlpha = Math.min(1, (1 - l.t) * 3); letra(l.txt, l.x, l.y - l.t * 90, 50 * (l.g || 1) * (l.t < .06 ? 1.6 - l.t * 10 : 1), l.c); g.globalAlpha = 1; }
-  for (const c of m.cercos) if (c.f === F && c.t > 0) letra(`${c.n} dentro`, c.x, c.y + 24, 60 + 40 * avance(c), c.res / c.res0 < .4 ? '#ff8a7a' : '#ffd76a');
+  const cz = F === 'o' && alCierre(m); if (cz && !cz.presa) { // el aro que se cierra: tocar cuando entra en la banda
+    const q = Math.max(0, faltan(cz) - alfa * PASO), ya = q <= CERCO.ya, r = 130 + q * 560, R = 130 + CERCO.ya * 560; g.lineCap = 'butt'; aro(cz.x, cz.y, (R + 130) / 2, ya ? '#ffd76a66' : '#ffffff30', R - 130); aro(cz.x, cz.y, r, ya ? '#fff' : '#ffd76a', ya ? 20 : 12); if (ya) letra('¡YA!', cz.x, cz.y - 70, 100, '#fff');
+  }
+  for (const c of m.cercos) if (c.f === F && c.t > 0 && !c.presa) letra(`${c.n} dentro`, c.x, c.y + 24, 60 + 20 * avance(c), c.res / c.res0 < .4 ? '#ff8a7a' : '#ffd76a');
   pintaGesto(); if (!$('#panel').hidden) pintaMini();
   pintado = ya;
   if (lejano.length && !calma) { g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'lighter'; for (const z of lejano) { const x = z.l < 2 ? z.a * W : z.l === 2 ? 0 : W, y = z.l > 1 ? z.a * H : z.l ? H : 0, r = z.r * W, q = g.createRadialGradient(x, y, 0, x, y, r), v = Math.sin(Math.min(1, z.t * 1.2) * PI) * .34; q.addColorStop(0, z.b ? `rgba(255,120,60,${v})` : `rgba(90,170,255,${v})`); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); } g.globalCompositeOperation = 'source-over'; }
@@ -419,6 +433,7 @@ function marcador() {
   for (const [id, b] of [['#nos', 0], ['#coro', 1]]) for (const d of $$(id + ' div')) { const u = viva(m, b, d.dataset.k); d.firstElementChild.style.transform = `scaleX(${u ? u.vida / TIPOS[u.k].vida : 0})`; d.classList.toggle('blindada', !!u && blindada(m, u)); }
   for (const b of $$('#centro nav button')) { const p = linde[b.dataset.f]; if (p) { b.style.setProperty('--p', `${p.parte * 100 | 0}%`); b.title = `${b.textContent}: ${p.parte * 100 | 0}% del mapa es nuestro`; } }
   const A = enAsalto(m, 0) || enAsalto(m, 1), e = $('#asalto'); e.hidden = !A || !!m.fin; if (A) e.textContent = `${m.asalto.b ? 'Último asalto del Coro' : 'Nuestro último asalto'} · ${Math.ceil(m.asalto.fin - m.t)} s`; else if (tema === 'asalto') musica(F);
+  const K = m.cadena, l = $('#cadena'), vuela = m.cercos.some(c => !c.b), sg = Math.max(0, K.hasta - m.t); l.hidden = !K.n || !!m.fin; if (K.n) { const t = `Cadena ×${Math.min(CADENA.tope, K.n + 1)}${vuela ? '' : ` · ${Math.ceil(sg)} s`}`; if (l.textContent !== t) l.textContent = t; l.style.setProperty('--p', `${vuela ? 100 : Math.round(sg / CADENA.dura * 100)}%`); }
   $('#reloj').textContent = pausa ? 'En pausa' : (tormenta(m) ? `Tormenta ${Math.ceil(m.ev.t)} s · ` : '') + `${m.t / 60 | 0}:${String(m.t % 60 | 0).padStart(2, '0')}`;
 }
 function bucle(ya) {
@@ -426,9 +441,9 @@ function bucle(ya) {
   if (!pausa) {
     // el misil manda: la cámara baja con él, el tiempo se frena al caer y la música se calla un momento
     const z = m.misiles.find(z => z.f === F && z.t < 1.4); for (const q of m.misiles) { if (q.b && !q.visto) { q.visto = true; if (guiada()) enfoca(q, 5.5); } if (q.t < 1.2 && !q.oido && q.f === F) { q.oido = true; suena('missile', .6, 0); } }
-    const cer = m.cercos.find(c => c.f === F && c.t > 0), queda = cer ? cer.dura - cer.t : 9; if (cer && Math.floor(avance(cer) * 9) !== cer.toc) { cer.toc = Math.floor(avance(cer) * 9); suena('tick', .5, 0, .8 + cer.toc * .13); } // cada vez más agudo
+    const cer = m.cercos.filter(c => c.f === F && c.t > 0).sort((a, b) => faltan(a) - faltan(b))[0], queda = cer ? faltan(cer) : 9; if (cer && Math.floor(avance(cer) * 9) !== cer.toc) { cer.toc = Math.floor(avance(cer) * 9); suena('tick', .5, 0, .8 + cer.toc * .13); } // cada vez más agudo
     cam.cerca += ((z || lento > .3 ? calma ? 1 : 1.5 : 1) - cam.cerca) * (1 - Math.exp(-real * (z ? 2.6 : 2))); lento = Math.max(0, lento - real / 1.1); destello *= Math.exp(-real * 4.5);
-    dt = real * (lento ? 1 - .85 * Math.min(1, lento * 1.6) : z && z.t < .25 ? .4 : queda < .4 && !calma ? .5 : 1) * (guia?.paso?.id === 'esquivar' ? .35 : 1); const vol = performance.now() < callado ? .02 : .2 + .28 * fuego; for (const a of Object.values(MUS)) if (Math.abs(a.volume - vol) > .005) a.volume += (vol - a.volume) * (1 - Math.exp(-real * (vol < .1 ? 20 : 1.5)));
+    dt = real * (lento ? 1 - .85 * Math.min(1, lento * 1.6) : z && z.t < .25 ? .4 : queda < CERCO.toque ? .5 : 1) * (guia?.paso?.id === 'esquivar' ? .35 : 1); const vol = performance.now() < callado ? .02 : .2 + .28 * fuego; for (const a of Object.values(MUS)) if (Math.abs(a.volume - vol) > .005) a.volume += (vol - a.volume) * (1 - Math.exp(-real * (vol < .1 ? 20 : 1.5)));
     for (const z of restos) z.t += dt / 20; restos = restos.filter(z => z.t < 1); for (const z of lejano) z.t += real * 1.7; lejano = lejano.filter(z => z.t < 1); fondo(ya); caidas(ya); sube(real, ya); for (const l of letras) l.t += real / 2.6; letras = letras.filter(l => l.t < 1);
     acum += dt; while (acum >= PASO) { acum -= PASO; for (const u of m.u) { u.px = u.x; u.py = u.y; } paso(m); } sucesos(); for (const e of fx) e.t += dt * e.v; fx = fx.filter(e => e.t < 1); for (const z of marcas) z.t -= dt * .7; marcas = marcas.filter(z => z.t > 0); sacude *= Math.exp(-dt * 6); }
   if (!pausa) ensena(ya); camara(real, ya); dibuja(acum / PASO, ya); marcador();

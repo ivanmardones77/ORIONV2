@@ -1,11 +1,11 @@
-import { trazo, camino, dentro, ANCHO, ALTO, TIPOS, PODERES, FRENTES, ESCUADRAS, MAPAS, SUCESOS, COLOR, ROLES, CARGA, MEDALLAS, ancho, linea, pesa, pesaPunto, PESO } from './sim.js';
-import { A, $, $$, S, pon, gente, prepara, pintaComun, pintaApoyo, pintaFabrica, ilumina } from './panel.js';
+import { CERCO, trazo, camino, dentro, ANCHO, ALTO, TIPOS, PODERES, FRENTES, ESCUADRAS, MAPAS, SUCESOS, COLOR, ROLES, CARGA, MEDALLAS, ancho, linea, pesa, pesaPunto, PESO } from './sim.js';
+import { rematable, cadena, A, $, $$, S, pon, gente, prepara, pintaComun, pintaApoyo, pintaFabrica, ilumina } from './panel.js';
 import { enlace } from './enlace.js';
 const MAL = '#ff5a4d';
 const MALO = { caza: 'v169_td/drone', fragata: 'v169_td/porta', crucero: 'v114_art/carrier', hospital: 'v114_art/medical', as: 'v169_td/ace', dron: 'v113_sprites/drone', tanque: 'v113_sprites/armored', artilleria: 'v113_sprites/boss-missiles', reparador: 'v113_sprites/repair', mecha: 'mando_art/mecha-coro-2', torre: 'mando_art/torre-coro', capital: 'mando_art/capital-coro', base: 'mando_art/base-coro', acorazado: 'mando_art/acorazado-coro', portanaves: 'mando_art/portanaves-coro', kami: 'v169_td/kami' };
 const foto = n => { const i = new Image(); i.src = A + n; return i; }; for (const k in MALO) MALO[k] = foto(MALO[k] + '.webp');
 const PUNTO = Object.fromEntries(Object.keys(ROLES).map(k => [k, foto(`mando_art/punto-${k}.webp`)])), CASA = { capital: [foto('mando_art/capital-orion.webp'), MALO.capital], base: [foto('mando_art/base-orion.webp'), MALO.base] };
-let F = null, pestana = 'apoyo', dedo = null, toma = false, pc = false, marcas = [], lupa = null, paso = '', urge = 0, urgeP = 0, largo = 0, tira = null, forma = null, vaCerco = 0; const trazos = new Map(); // trazos: lo que dibuja cada dedo en la órbita · forma: el cerco que saldría al soltar
+let F = null, pestana = 'apoyo', dedo = null, toma = false, pc = false, marcas = [], lupa = null, paso = '', urge = 0, urgeP = 0, largo = 0, tira = null, forma = null, vaCerco = 0, cierre = 0, aviso = false; const trazos = new Map(); // trazos: lo que dibuja cada dedo en la órbita · forma: el cerco que saldría al soltar · cierre: a qué hora se juntan las puntas
 const linde = {}, pos = new Map(), mios = new Set();
 
 const vibra = p => { try { navigator.vibrate?.(p); } catch { /* sin vibración */ } };
@@ -16,11 +16,13 @@ const red = enlace('movil', recibe, r => { if (r.corte) pc = false; else if ('pc
 function recibe(m) {
   if (m.menu) { F = S.F = null; escena(); return espera(); }
   pc = true; for (const a of m.av || []) if (a.n) { if (mios.delete(a.n)) { radio(a.txt, 'no'); vibra(60); suena('beep'); } } else if (a.tono === 'orden') { if (Date.now() > urge) radio(`${a.q}: ${a.txt}`); } else { if (a.tono === 'peligro' || Date.now() > urgeP) radio(a.txt, a.tono, a.q); urge = Date.now() + 2500; if (a.tono === 'peligro') urgeP = Date.now() + 3500; if (a.golpe) { vibra(Array.from({ length: Math.min(6, a.golpe) * 2 - 1 }, (_, i) => i % 2 ? 50 : 90)); suena(a.tono === 'peligro' ? 'hit' : 'achievement'); } else if (a.tono === 'peligro') { vibra([120, 60, 120]); suena('klaxon'); } }
+  if (m.rem != null) cierre = performance.now() + (Math.max(0, m.rem - CERCO.toque) + Math.min(m.rem, CERCO.toque) * (m.len ? 2 : 1)) * 1000;
   if (m.cer?.[0]?.[2] > 0) vibra(8 + m.cer[0][2] * .55 | 0); // late más fuerte cuanto menos falta para cerrar
   F = S.F = m; if (!m.fin) for (const f of FRENTES) { // la misma línea del frente que pinta el PC, sacada solo de lo que esta tableta ve
     linde[f] = linea([...MAPAS[m.map][f].casas.map(([x, y], b) => pesa('base', x, y, b)), ...m.p.filter(p => p[0] === f && p[3] >= 0).map(p => pesaPunto(p[1], p[2], p[3])), ...m.u.filter(u => u[3] === f && !(u[1] in PESO && u[1] !== 'torre')).map(u => pesa(u[1], u[4], u[5], u[2]))]);
     const n = Math.round(linde[f].parte * 100); pon($(`.mapa[data-f=${f}]`), 'span', `${f === 'o' ? 'Órbita' : 'Tierra'} · ${n}% nuestro`);
   }
+  if (m.cad) pon($('.mapa[data-f=o]'), 'span', cadena(m.cad)); $('.mapa[data-f=o] span').classList.toggle('cadena', !!m.cad);
   const vivos = new Set(m.u.map(u => u[0])); for (const k of pos.keys()) if (!vivos.has(k)) pos.delete(k);
   espera(); pinta(); escena(m.due);
 }
@@ -80,13 +82,13 @@ function cierra(l) {
 }
 for (const d of $$('.mapa')) {
   const c = d.querySelector('canvas'), f = d.dataset.f, donde = e => { const r = c.getBoundingClientRect(); return { f, x: Math.round((e.clientX - r.left) / r.width * ANCHO), y: Math.round((e.clientY - r.top) / r.height * ALTO) }; };
-  c.onpointerdown = e => { if (!F || lupa) return; c.setPointerCapture(e.pointerId); clearTimeout(largo); const z = donde(e); if (f === 'o' && !S.apoyo && trazos.size < 2) trazos.set(e.pointerId, { p: [[z.x, z.y]] }); if (trazos.size > 1) { dedo = null; return; } dedo = z; if (!S.apoyo) { const x = e.clientX, y = e.clientY; c.ini = [x, y]; largo = setTimeout(() => abre(f, x, y), 350); } };
+  c.onpointerdown = e => { if (!F || lupa) return; c.setPointerCapture(e.pointerId); clearTimeout(largo); c.rem = f === 'o' && !S.apoyo && remata(); const z = donde(e); if (f === 'o' && !S.apoyo && trazos.size < 2) trazos.set(e.pointerId, { p: [[z.x, z.y]] }); if (trazos.size > 1) { dedo = null; return; } dedo = z; if (!S.apoyo) { const x = e.clientX, y = e.clientY; c.ini = [x, y]; largo = setTimeout(() => abre(f, x, y), 350); } };
   c.onpointermove = e => { if (lupa) { const k = ANCHO / c.getBoundingClientRect().width / 2, p = donde(e); lupa.x = lupa.x0 + (e.clientX - lupa.cx) * k; lupa.y = lupa.y0 + (e.clientY - lupa.cy) * k; lupa.fuera = p.x < 0 || p.y < 0 || p.x > ANCHO || p.y > ALTO; return; } const t = trazos.get(e.pointerId); if (t) { const z = donde(e), [x, y] = t.p.at(-1); if (Math.hypot(z.x - x, z.y - y) > 40 && t.p.length < 400) { t.p.push([z.x, z.y]); const habia = forma; forma = trazo([...trazos.values()].map(t => t.p)); if (forma && !habia) vibra(25); } } if (!dedo) return; dedo = donde(e); if (c.ini && Math.hypot(e.clientX - c.ini[0], e.clientY - c.ini[1]) > 12) clearTimeout(largo); }; c.onpointercancel = () => { dedo = lupa = null; olvida(); clearTimeout(largo); };
   c.onpointerup = e => {
     const t = trazos.get(e.pointerId); if (t && trazos.size > 1) { t.fin = true; const l = [...trazos.values()]; if (l.some(t => !t.fin)) return; const T = forma; olvida(); if (!F) return; if (T) cierra(l); else radio('Para la pinza, las dos estelas tienen que juntarse por las puntas.', 'no'); return; }
     if (t && forma && !lupa && F) { olvida(); dedo = null; clearTimeout(largo); cierra([t]); return pinta(); } if (t) olvida();
     if (lupa) { const v = presa(), fuera = lupa.fuera; lupa = null; if (v && !fuera) { vibra([30, 40, 60]); manda({ t: 'marcar', id: v[0] }); } return; }
-    const z = dedo; dedo = null; clearTimeout(largo); if (!z || !F || z.x < 0 || z.y < 0 || z.x > ANCHO || z.y > ALTO) return; // soltar fuera del mapa cancela
+    const z = dedo; dedo = null; clearTimeout(largo); if (c.rem || !z || !F || z.x < 0 || z.y < 0 || z.x > ANCHO || z.y > ALTO) return; // soltar fuera del mapa cancela
     if (S.apoyo === 'carga' && f !== 'o') return radio('ORION vuela en órbita. Apunta en el otro mapa.', 'no');
     if (S.apoyo) { manda(S.apoyo === 'carga' ? { t: 'carga', ...z } : S.apoyo === 'torre' ? { t: 'torre', ...z } : { t: 'poder', k: S.apoyo, ...z }); marcas.push({ ...z, c: '#ffd76a', t: 1 }); S.apoyo = null; }
     else if (S.sel) { if (S.sel[0] !== f) return radio(`${ESCUADRAS[S.sel[0]][+S.sel[1]]} lucha ${S.sel[0] === 'o' ? 'en órbita' : 'en tierra'}. Toca el otro mapa.`, 'no'); if (!gente(S.sel).length) return radio('Esa escuadra no tiene unidades', 'no'); ataca(S.sel, z); }
@@ -110,8 +112,11 @@ function pintaLupa() {
   }
   g.setTransform(px, 0, 0, px, 0, 0); g.fillStyle = '#050813d8'; g.fillRect(0, D - 50, D, 50); g.fillStyle = '#ffd76a'; g.textAlign = 'center'; g.font = '700 15px OrionUI'; g.fillText(lupa.fuera ? 'Suelta: cancelar' : v ? `${{ capital: 'Nave capital', base: 'Base', as: 'Su As' }[v[1]] || TIPOS[v[1]].n} · ${v[6]}%` : 'Nadie aquí', D / 2, D - 31);
 }
+const remata = () => { if (!rematable()) return false; F.rem = null; manda({ t: 'remate' }); return true; };
+$('#remata').onpointerdown = remata; $('#remata').onclick = remata; // al bajar el dedo: aquí cuenta el instante
 function dibuja() {
   requestAnimationFrame(dibuja); pintaLupa(); if (!F || document.hidden) return;
+  const R = $('#remata'), falta = (cierre - performance.now()) / 1000 / (F.len ? 2 : 1); R.hidden = !rematable() || falta < -CERCO.cae; if (!R.hidden) { const ya = falta <= CERCO.ya; if (ya && !aviso) vibra(110); aviso = ya; R.classList.toggle('ya', ya); R.style.setProperty('--p', `${Math.round(Math.min(1, Math.max(0, 1 - (falta - CERCO.ya) / (CERCO.toque * 1.6 - CERCO.ya))) * 100)}%`); if (R.textContent !== (ya ? '¡Ahora!' : 'Toca al cerrarse')) R.textContent = ya ? '¡Ahora!' : 'Toca al cerrarse'; } else aviso = false;
   marcas = marcas.filter(z => (z.t -= .02) > 0);
   for (const d of $$('.mapa')) {
     const c = d.querySelector('canvas'), f = d.dataset.f, W = c.clientWidth * devicePixelRatio | 0, H = c.clientHeight * devicePixelRatio | 0; if (!W) continue; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }

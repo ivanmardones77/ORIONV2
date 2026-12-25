@@ -1,5 +1,5 @@
 // Los botones del mando: los mismos en el móvil y, si se juega sin él, debajo de la batalla. Trabajan con la foto que envía el PC, así que no enseñan nada que la niebla tape.
-import { TIPOS, PODERES, FRENTES, ESCUADRAS, COLOR, enCalle, ancho } from './sim.js';
+import { CERCO, CADENA, TIPOS, PODERES, FRENTES, ESCUADRAS, COLOR, enCalle, ancho } from './sim.js';
 export const A = '../assets/', $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 export const S = { F: null, sel: null, modo: 'atacar', apoyo: null }; // foto · escuadra elegida · qué hace al tocar el mapa · poder a punto de lanzarse
 const DIBUJO = { misil: 'v113_sprites/pickup-missile', pem: 'v113_sprites/pickup-emp', suministro: 'v113_sprites/pickup-repair', escaner: 'mando_art/icono-escaner', torre: 'v169_td/canon',
@@ -20,6 +20,10 @@ function peligro() {
   const bajo = mias.filter(u => z.some(q => q[0] === u[3] && Math.hypot(u[4] - q[1], u[5] - q[2]) < q[3] + TIPOS[u[1]].r * .5 + 40)).length, en = c ? mias.filter(u => u[3] === 'o' && Math.abs(enCalle(...c.slice(0, 4), u[4], u[5]) ?? 999) < ancho(u[1]) + 45).length : 0, n = bajo || en;
   b.hidden = !n; if (!b.hidden) { pon(b, 'b', bajo ? `¡Esquivar! ${Math.ceil(Math.min(...z.map(q => q[4])))} s` : '¡Esquivar!'); pon(b, 'small', `${n > 1 ? `${n} unidades` : 'Una unidad'} ${bajo ? 'bajo el misil' : c[5] ? 'en la línea de su rayo' : 'en el camino de su As'}`); }
 }
+
+/* rematar un cerco: rem son los segundos de batalla que faltan; en el tramo final el PC va a media velocidad (F.len) */
+export const rematable = () => S.F?.rem != null && !S.F.fin && S.F.rem < CERCO.toque * 1.6;
+export const cadena = c => c ? `Cadena ×${Math.min(CADENA.tope, c[0] + 1)} · ${c[1]} s` : '';
 
 export function pintaComun() { // dinero, energía, escuadras y órdenes
   const F = S.F; peligro();

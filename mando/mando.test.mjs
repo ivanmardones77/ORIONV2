@@ -1,6 +1,6 @@
 // node --test mando/
 import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http'; import { createHash } from 'node:crypto'; import { qr } from './qr.js';
-import { trazo, dentro, CERCO, crea, paso, orden, foto, viva, precio, blindada, mira, premio, ocurre, galones, choque, disputado, linea, territorio, tropa, ala, salta, tramo, enFuria, SALTO, FURIA, RAYO, OLA, REFUERZO, duelo, TIPOS, MAPAS, FRENTES, ANCHO, PREMIO, PASO } from './sim.js'; import { servidor } from './servidor.mjs'; import { PASOS, creaGuia, avanza, anota } from './guia.js';
+import { trazo, dentro, CERCO, CADENA, OCIO, ocio, alCierre, queda, crea, paso, orden, foto, viva, precio, blindada, mira, premio, ocurre, galones, choque, disputado, linea, territorio, tropa, ala, salta, tramo, enFuria, SALTO, FURIA, RAYO, OLA, REFUERZO, duelo, TIPOS, MAPAS, FRENTES, ANCHO, PREMIO, PASO } from './sim.js'; import { servidor } from './servidor.mjs'; import { PASOS, creaGuia, avanza, anota } from './guia.js';
 const corre = (m, s) => { for (let i = 0; i < s / PASO; i++) paso(m); };
 const mias = (m, f, e) => m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v && (e === undefined || u.e === e));
 
@@ -215,7 +215,7 @@ test('cerco: al cerrarse caen los de dentro y no los de fuera, y la escuadra tie
   const m = campo(), us = Array.from({ length: 8 }, (_, i) => malo(m, 'caza', 1360 + i * 12, 700)), fuera = malo(m, 'caza', 2600, 1700); for (const u of us) u.pem = 60; fuera.pem = 60; const antes = m.ener[0];
   assert.equal(pide(m, corro(1400, 700, 300)), ''); assert.match(pide(m, corro(1400, 700, 300)), /recarga|seis/); assert.equal(foto(m).cer.length, 1); assert.equal(foto(m).est[0], -1); let n = -1;
   for (let i = 0; i < 9 / PASO && m.cercos.length; i++) { paso(m); for (const s of m.sucesos) if (s.k === 'cerco') n = s.n; m.sucesos.length = 0; }
-  assert.equal(n, 8); assert.equal(m.hitos.cerco, 8); assert.ok(m.ener[0] >= antes + 8 * CERCO.ener - 1e-6); assert.ok(m.u.includes(fuera)); assert.ok(m.u.every(u => !u.vuela)); assert.ok(foto(m).est[0] > CERCO.espera - 2); assert.equal(foto(m).est[1], 0);
+  assert.equal(n, 8); assert.equal(m.hitos.cerco, 8); assert.ok(m.ener[0] >= antes + 8 * CERCO.ener - 1e-6); assert.ok(m.u.includes(fuera)); assert.ok(m.u.every(u => !u.vuela)); assert.ok(foto(m).est[0] <= CADENA.espera); assert.equal(foto(m).cad[0], 1); assert.equal(foto(m).est[1], 0);
 });
 test('cerco: una nave grande corta la estela, pero no si está apagada; con las dos escuadras sale en pinza', () => {
   const prueba = pem => { const m = campo(), c = malo(m, 'crucero', 1700, 700); c.pem = pem; c.vida = 1e6; assert.equal(pide(m, corro(1400, 700, 300), 2), ''); assert.equal(m.cercos[0].alas.length, 2); const ks = []; for (let i = 0; i < 9 / PASO && m.cercos.length; i++) { if (!pem) { c.x = 1700; c.y = 700; } paso(m); ks.push(...m.sucesos.map(s => s.k)); m.sucesos.length = 0; } return [ks.includes('corte'), ks.includes('cerco')]; };
@@ -225,4 +225,21 @@ test('cerco: las órdenes raras se rechazan sin tocar nada', () => {
   const m = crea(), antes = JSON.stringify(m), ids = mias(m, 'o', 0).map(u => u.id), p = corro(1400, 700, 300);
   for (const o of [{ f: 't', alas: [{ ids, p }] }, { f: 'o' }, { f: 'o', alas: [] }, { f: 'o', alas: [null] }, { f: 'o', alas: [{ ids, p: [[1, 2], ['a', 3]] }] }, { f: 'o', alas: [{ ids, p: Array(999).fill([1, 1]) }] }, { f: 'o', alas: [{ ids: 'x', p }] }, { f: 'o', alas: [{ ids: [], p }] }, { f: 'o', alas: [{ ids, p: p.slice(0, 9) }] }]) assert.notEqual(orden(m, 0, { t: 'cerco', ...o }), '');
   assert.equal(JSON.stringify(m), antes);
+});
+// abre un cerco sobre «n» cazas apagados y lo deja correr (nadie los derriba antes del cierre); toca cuando falten «toque» segundos
+const cierra = (m, n, e = 0, toque = null, k = 'caza') => { const us = Array.from({ length: n }, (_, i) => malo(m, k, 1330 + i * 20, 700)); for (const u of us) u.pem = 60; assert.equal(pide(m, corro(1400, 700, 300), e), ''); let r = null, dicho = null; for (let i = 0; i < 9 / PASO && m.cercos.length; i++) { if (!m.cercos[0].presa) for (const u of us) u.vida = TIPOS[k].vida; paso(m); if (toque !== null && dicho === null && m.cercos[0] && queda(m.cercos[0]) <= toque) dicho = orden(m, 0, { t: 'remate' }); r = m.sucesos.find(s => s.k === 'cerco') || r; m.sucesos.length = 0; } return { ...r, dicho, us }; };
+test('cadena: cada cerco con bajas vale más, recarga pronto, acerca la Ofensiva y se pierde con el tiempo o si la cortan', () => {
+  const m = campo(); m.espera[0].ofensiva = m.t + 90; assert.equal(cierra(m, 5, 0).por, 1); assert.equal(m.cadena.n, 1); const o = m.espera[0].ofensiva; assert.equal(cierra(m, 5, 1).por, 2); assert.equal(m.cadena.n, 2); assert.equal(m.hitos.cadena, 2); assert.ok(m.espera[0].ofensiva <= o - 2 * CADENA.ofensiva + 1e-6);
+  const ks = []; for (let i = 0; i < (CADENA.dura + 1) / PASO; i++) { paso(m); ks.push(...m.sucesos.filter(s => s.k === 'cadena').map(s => [s.n, s.bajas])); m.sucesos.length = 0; } assert.deepEqual(ks, [[2, 10]]); assert.equal(m.cadena.n, 0); assert.equal(foto(m).cad, null);
+  const z = campo(); cierra(z, 5, 0); const c = malo(z, 'crucero', 1700, 700); c.vida = 1e6; assert.equal(pide(z, corro(1400, 700, 300), 1), ''); for (let i = 0; i < 9 / PASO && z.cercos.length; i++) { c.x = 1700; c.y = 700; paso(z); } assert.equal(z.cadena.n, 0);
+  const p = campo(); cierra(p, 2, 0); assert.equal(p.cadena.n, 0); assert.ok(foto(p).est[0] > CADENA.espera); // con pocas bajas no hay eslabón
+});
+test('remate: solo cerca del cierre, una vez por cerco, y en su punto tumba lo que un cerco normal deja vivo', () => {
+  const m = campo(); assert.notEqual(orden(m, 0, { t: 'remate' }), ''); const caeCon = t => { const m = campo(), r = cierra(m, 3, 0, t, 'crucero'); return r; };
+  // los cruceros están dentro, lejos del trazo: con uno normal aguantan
+  const mal = caeCon(CERCO.toque - .05), bien = caeCon(CERCO.ya - .1), tarde = caeCon(-CERCO.cae / 2); assert.deepEqual([mal.dicho, bien.dicho, tarde.dicho], ['', '', '']); assert.deepEqual([mal.perfecto, bien.perfecto, tarde.perfecto], [false, true, true]); assert.equal(mal.n, 0); const vida = r => r.us[0].vida; assert.ok(vida(bien) < vida(mal));
+  const u = campo(); cierra(u, 3); assert.equal(pide(u, corro(1400, 700, 300), 1), ''); while (!alCierre(u)) paso(u); assert.equal(orden(u, 0, { t: 'remate' }), ''); assert.notEqual(orden(u, 0, { t: 'remate' }), '');
+});
+test('en Fácil el Coro aprieta si nadie manda, y afloja con una orden', () => {
+  const m = crea({ dif: 0 }); m.t = OCIO.desde + OCIO.sube; assert.equal(ocio(m), 1); orden(m, 0, { t: 'auto', si: true }); assert.equal(ocio(m), 1); orden(m, 0, { t: 'libre', ids: [] }); assert.equal(ocio(m), 0); const n = crea({ dif: 1 }); n.t = 500; assert.equal(ocio(n), 0);
 });

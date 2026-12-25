@@ -18,5 +18,8 @@ Cada punto sirve para algo: el silo da el misil, los radares dan vista y alcance
 - Sin móvil se manda directamente sobre la batalla: tocar o arrastrar tus naves, recuadro para elegir varias, y poderes y fábrica debajo. En la web abierta en un móvil, la batalla va arriba y los mandos abajo.
 - En la web, «Conectar el móvil» enseña un código QR: el móvil se enlaza directamente con el PC dentro de la misma wifi. El servicio público de PeerJS solo los presenta.
 - El Cerco (solo en órbita): dibuja con una escuadra un círculo alrededor de los enemigos, sobre la batalla o en el mapa del móvil. Al cerrarse, revienta lo de dentro y da energía. Una nave grande corta la estela, salvo que esté apagada con el PEM. Con dos dedos, o con un recuadro que coja a Alfa y Bravo, es una pinza y pega el doble.
+- Cierre perfecto: toca (o pulsa E) justo cuando se juntan las puntas y el cerco pega más. Un intento por cerco; fallar no quita nada.
+- Cadena de cercos: con 3 bajas o más, la estela recarga en 3 segundos y el siguiente cerco vale ×2, luego ×3 y ×4, y acerca la ¡Ofensiva!. Se pierde si pasan 12 segundos sin trazar o si te cortan la estela.
+- En Fácil, el Coro aprieta si llevas un rato sin mandar.
 - `sim.js` reglas e IA · `pc.js` imagen · `movil.js` mando del móvil · `panel.js` botones comunes · `enlace.js`, `directo.js`, `qr.js` y `servidor.mjs` conexión.
 - Pruebas: `node --test mando/` · equilibrio: `node mando/prueba.mjs`.

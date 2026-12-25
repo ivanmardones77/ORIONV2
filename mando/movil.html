@@ -14,6 +14,7 @@ header{display:flex;align-items:center;gap:14px;font-weight:700;font-size:17px}h
 #panel .cosas[data-p=fabrica]{grid-template-columns:repeat(6,minmax(0,1fr));gap:5px}#panel .cosas[data-p=fabrica] button{font-size:11px}
 #panel .cosas :is([data-id=carga],[data-id=ofensiva]){grid-column:1/-1;min-height:44px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:14px;border-bottom:4px solid #fff}#panel .cosas :is([data-id=carga],[data-id=ofensiva]) small{margin:0}#panel .cosas [data-id=auto]{grid-column:1/-1;min-height:40px}
 #panel #esquiva{position:absolute;z-index:2;inset:0 0 auto;height:92px;background:#c3202b;font-size:26px;box-shadow:0 0 0 3px #ffd76a}#panel #esquiva small{font-size:14px;color:#ffe6d4}
+#panel #remata{position:absolute;z-index:1;inset:0 0 auto;height:92px;font-size:26px;font-weight:700;background:linear-gradient(90deg,#e0552f var(--p,0%),#4a2417 0);box-shadow:0 0 0 3px #ffd76a}#panel #remata.ya{background:#ffd76a;color:#1a1206}.mapa span.cadena{color:#ffd76a;font-size:16px}
 #radio{min-height:36px;display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.2;background:#0d1730;border-radius:3px;padding:2px 8px 2px 2px}#radio img{width:34px;height:34px;object-fit:cover;object-position:top}#radio img[hidden]+span{padding-left:8px}#radio.peligro{background:#7c1f24}#radio.bien{background:#125042}#radio.no{background:#59420f}
 #lupa{position:fixed;z-index:4;width:210px;height:210px;border-radius:50%;box-shadow:0 0 0 3px #ffd76a,0 8px 30px #000;pointer-events:none}
 #radio.guia{background:#3a3110;box-shadow:inset 3px 0 #ffd76a}
@@ -29,6 +30,7 @@ header{display:flex;align-items:center;gap:14px;font-weight:700;font-size:17px}h
 <div id="mapas"><div class="mapa" data-f="o"><canvas aria-label="Mapa de la órbita"></canvas><span>Órbita</span></div><div class="mapa" data-f="t"><canvas aria-label="Mapa de tierra"></canvas><span>Tierra</span></div></div>
 <div id="panel">
 <button type="button" id="esquiva" hidden><b></b><small></small></button>
+<button type="button" id="remata" hidden>Toca al cerrarse</button>
 <div id="radio" role="status"><img alt="" src="../assets/v91_assets/kant.webp"><span>Tus tropas pelean solas. Arrastra una escuadra hasta el mapa, o tócala y luego toca el mapa. Deja el dedo cerca de un enemigo para verlo en grande y marcarlo.</span></div>
 <div class="fila" id="escuadras"></div>
 <div class="fila" id="ordenes"><button data-o="atacar">Atacar</button><button data-o="defender">Defender</button><button data-o="replegar">Replegar</button><button data-o="libre">Libre</button></div>
