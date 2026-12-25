@@ -7,6 +7,7 @@ function juega(dif, semilla, manda) {
   while (!m.fin && m.t < 1800) {
     paso(m); m.sucesos.length = m.radio.length = 0; if (!manda) continue;
     if (m.misiles.some(z => z.b && z.t < 2.5 && z.t > 2.4)) orden(m, 0, { t: 'esquivar' }); // segundo y medio en reaccionar
+    if (m.u.some(u => u.b && u.carga && !u.carga.va && u.carga.en - m.t < 1 && u.carga.en - m.t > .95)) orden(m, 0, { t: 'esquivar' });
     if (m.n % 90) continue;
     const silo = m.p.find(p => p.rol === 'silo'), alfa = m.u.filter(u => !u.b && u.f === 'o' && !u.e && TIPOS[u.k].v && !u.ord); if (silo.b && alfa.length > 2) orden(m, 0, { t: 'atacar', f: 'o', ids: alfa.map(u => u.id), x: silo.x, y: silo.y });
     const ori = viva(m, 0, 'as'), presa = ori && m.u.filter(u => u.b && u.f === 'o' && u.ve && Math.hypot(u.x - ori.x, u.y - ori.y) < 600)[0]; if (presa && ori.vida > 250) orden(m, 0, { t: 'carga', f: 'o', x: presa.x, y: presa.y });

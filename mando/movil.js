@@ -1,11 +1,13 @@
-import { ANCHO, ALTO, TIPOS, PODERES, FRENTES, ESCUADRAS, SITIOS, COLOR, ROLES, CARGA } from './sim.js';
+import { ANCHO, ALTO, TIPOS, PODERES, FRENTES, ESCUADRAS, SITIOS, COLOR, ROLES, CARGA, MEDALLAS, enCalle, ancho } from './sim.js';
 import { enlace } from './enlace.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], A = '../assets/';
 const acoplada = new URLSearchParams(location.search).has('acoplada'); // dentro de la ventana del PC
 const MAL = '#ff5a4d';
 const DIBUJO = { misil: 'v113_sprites/pickup-missile', pem: 'v113_sprites/pickup-emp', suministro: 'v113_sprites/pickup-repair', escaner: 'v113_sprites/pickup-turbo', torre: 'v169_td/canon',
   caza: 'v114_art/mara', fragata: 'v114_art/frigate', crucero: 'v114_art/command', hospital: 'v114_art/medical', as: 'v114_art/hero', dron: 'v111_sprites/repair-drone', tanque: 'v107_art/tank', artilleria: 'v113_sprites/morph-1', reparador: 'v113_sprites/repair', mecha: 'v113_sprites/mecha-land' };
-let F = null, sel = null, modo = 'atacar', apoyo = null, pestana = 'apoyo', dedo = null, toma = acoplada, pc = acoplada, marcas = [], esquivo = false, urge = 0, urgeP = 0, largo = 0; const pos = new Map(), mios = new Set();
+const MALO = { caza: 'v169_td/drone', fragata: 'v169_td/porta', crucero: 'v114_art/carrier', hospital: 'v114_art/medical', as: 'v169_td/ace', dron: 'v113_sprites/drone', tanque: 'v113_sprites/armored', artilleria: 'v113_sprites/boss-missiles', reparador: 'v113_sprites/repair', mecha: 'v113_sprites/skater-1', torre: 'v169_td/canon', capital: 'v169_td/boss-core', base: 'v169_td/mina' };
+for (const k in MALO) { const i = new Image(); i.src = `${A}${MALO[k]}.webp`; MALO[k] = i; }
+let F = null, sel = null, modo = 'atacar', apoyo = null, pestana = 'apoyo', dedo = null, toma = acoplada, pc = acoplada, marcas = [], esquivo = [], lupa = null, paso = '', urge = 0, urgeP = 0, largo = 0; const pos = new Map(), mios = new Set();
 
 const vibra = p => { try { navigator.vibrate?.(p); } catch { /* sin vibración */ } };
 const suena = n => { if (acoplada) return; const a = new Audio(`${A}sfx/${n}.mp3`); a.volume = .5; a.play().catch(() => {}); };
@@ -20,17 +22,19 @@ function recibe(m) {
 }
 function espera() {
   const fin = F?.fin; $('#espera').hidden = !!F && !fin && toma; $('#espera button').hidden = toma || !F;
-  $('#estado').textContent = fin ? (fin === 'victoria' ? 'Victoria. La última orden del Coro ha callado.' : 'Hemos perdido la base. El Coro sigue en pie.') : !pc ? 'No veo el PC. Abre Alto Mando en el ordenador.' : !F ? 'Conectado. Empieza la batalla en el PC.' : 'Los dos ejércitos ya están luchando. Desde aquí mandas tú.';
+  $('#estado').textContent = fin ? (fin === 'victoria' ? `Victoria. La última orden del Coro ha callado. Medalla de ${MEDALLAS[F.pri.filter(Boolean).length]}.` : 'Hemos perdido la base. El Coro sigue en pie.') : !pc ? 'No veo el PC. Abre Alto Mando en el ordenador.' : !F ? 'Conectado. Empieza la batalla en el PC.' : 'Los dos ejércitos ya están luchando. Desde aquí mandas tú.';
 }
 $('#espera button').onclick = () => { toma = true; suena('ok'); vibra(30); document.documentElement.requestFullscreen?.().catch(() => {}); espera(); };
 const manda = o => { o.n = Math.random().toString(36).slice(2); mios.add(o.n); vibra(20); suena('blip'); red.manda(o).then(ok => { if (!ok && mios.delete(o.n)) radio('La orden no ha llegado al PC', 'no'); }); };
 
-/* ---------- esquivar: un toque, solo mientras haya un misil del Coro encima de los nuestros ---------- */
+/* ---------- esquivar: un toque, solo mientras haya un misil del Coro encima de los nuestros o su As vaya a cargar contra ellos ---------- */
+const amenazas = () => [...F.mis.filter(z => z[5]).map(z => z.slice(0, 3).join()), ...(F.car ? ['as' + F.car.slice(2, 4)] : [])]; // cada una con su sitio; esquivo: a las que ya he respondido
 function peligro() {
-  const z = F.mis.filter(z => z[5]), n = F.u.filter(u => !u[2] && TIPOS[u[1]].v && z.some(q => q[0] === u[3] && Math.hypot(u[4] - q[1], u[5] - q[2]) < q[3] + TIPOS[u[1]].r * .5 + 40)).length, b = $('#esquiva'); if (!z.length) esquivo = false;
-  b.hidden = esquivo || !n; if (!b.hidden) { pon(b, 'b', `¡Esquivar! ${Math.ceil(Math.min(...z.map(q => q[4])))} s`); pon(b, 'small', n > 1 ? `${n} unidades bajo el misil` : 'Una unidad bajo el misil'); }
+  const z = F.mis.filter(z => z[5] && !esquivo.includes(z.slice(0, 3).join())), c = F.car && !esquivo.includes('as' + F.car.slice(2, 4)) ? F.car : null, mias = F.u.filter(u => !u[2] && TIPOS[u[1]].v), b = $('#esquiva');
+  const bajo = mias.filter(u => z.some(q => q[0] === u[3] && Math.hypot(u[4] - q[1], u[5] - q[2]) < q[3] + TIPOS[u[1]].r * .5 + 40)).length, en = c ? mias.filter(u => u[3] === 'o' && Math.abs(enCalle(...c.slice(0, 4), u[4], u[5]) ?? 999) < ancho(u[1]) + 45).length : 0, n = bajo || en;
+  b.hidden = !n; if (!b.hidden) { pon(b, 'b', bajo ? `¡Esquivar! ${Math.ceil(Math.min(...z.map(q => q[4])))} s` : '¡Esquivar!'); pon(b, 'small', `${n > 1 ? `${n} unidades` : 'Una unidad'} ${bajo ? 'bajo el misil' : 'en el camino de su As'}`); }
 }
-$('#esquiva').onclick = () => { esquivo = true; $('#esquiva').hidden = true; manda({ t: 'esquivar' }); };
+$('#esquiva').onclick = () => { esquivo = amenazas(); $('#esquiva').hidden = true; manda({ t: 'esquivar' }); };
 
 /* ---------- panel ---------- */
 const gente = s => F ? F.u.filter(u => !u[2] && u[3] === s[0] && u[7] === +s[1] && TIPOS[u[1]].v) : [];
@@ -64,6 +68,9 @@ function pinta() {
     }
     const b = boton(c, 'auto', '<span>Fábrica automática</span><small></small>'); b.style.cssText = 'grid-column:1/-1;min-height:40px'; b.setAttribute('aria-pressed', F.auto); pon(b, 'small', F.auto ? 'La IA gasta los créditos por ti. Apágala para ahorrar' : 'Apagada: solo se fabrica lo que pidas'); b.onclick = () => manda({ t: 'auto', si: !F.auto });
   }
+  const G = F.gui; // la lección de Kant: ilumina lo que hay que tocar y vuelve a salir cuando la radio calla
+  const luz = G ? $$(G.foco) : [], luces = G && !luz.length ? $$('[data-p=apoyo]') : luz; for (const e of $$('.foco')) if (!luces.includes(e)) e.classList.remove('foco'); for (const e of luces) e.classList.add('foco');
+  if (G && Date.now() > urgeP && (G.id !== paso || Date.now() - radioT > 4000)) radio(G.txt, 'guia', 'kant'); if ((G?.id || '') !== paso) { paso = G?.id || ''; if (G) vibra(40); }
   for (const d of $$('.mapa')) d.classList.toggle('apunta', apoyo === 'carga' ? d.dataset.f === 'o' : !!apoyo || sel?.[0] === d.dataset.f);
 }
 for (const b of $$('#ordenes button')) b.onclick = () => { const o = b.dataset.o; if (o === 'atacar' || o === 'defender') { modo = o; apoyo = null; } else manda({ t: o, ids: gente(sel).map(u => u[0]) }); pinta(); };
@@ -73,9 +80,10 @@ for (const b of $$('.pestanas button')) b.onclick = () => { pestana = b.dataset.
 const fondo = {}; for (const [f, n] of [['o', 'v158/sky-nebula.jpg'], ['t', 'v158/tex-canyon.webp']]) { fondo[f] = new Image(); fondo[f].src = A + n; }
 for (const d of $$('.mapa')) {
   const c = d.querySelector('canvas'), f = d.dataset.f, donde = e => { const r = c.getBoundingClientRect(); return { f, x: Math.round((e.clientX - r.left) / r.width * ANCHO), y: Math.round((e.clientY - r.top) / r.height * ALTO) }; };
-  c.onpointerdown = e => { if (!F) return; c.setPointerCapture(e.pointerId); dedo = donde(e); clearTimeout(largo); if (!apoyo) { const x = e.clientX, y = e.clientY, cx = ANCHO / c.getBoundingClientRect().width; c.ini = [x, y]; largo = setTimeout(() => marca(f, cx), 420); } };
-  c.onpointermove = e => { if (!dedo) return; dedo = donde(e); if (c.ini && Math.hypot(e.clientX - c.ini[0], e.clientY - c.ini[1]) > 12) clearTimeout(largo); }; c.onpointercancel = () => { dedo = null; clearTimeout(largo); };
+  c.onpointerdown = e => { if (!F) return; c.setPointerCapture(e.pointerId); dedo = donde(e); clearTimeout(largo); if (!apoyo) { const x = e.clientX, y = e.clientY; c.ini = [x, y]; largo = setTimeout(() => abre(f, x, y), 350); } };
+  c.onpointermove = e => { if (lupa) { const k = ANCHO / c.getBoundingClientRect().width / 2, p = donde(e); lupa.x = lupa.x0 + (e.clientX - lupa.cx) * k; lupa.y = lupa.y0 + (e.clientY - lupa.cy) * k; lupa.fuera = p.x < 0 || p.y < 0 || p.x > ANCHO || p.y > ALTO; return; } if (!dedo) return; dedo = donde(e); if (c.ini && Math.hypot(e.clientX - c.ini[0], e.clientY - c.ini[1]) > 12) clearTimeout(largo); }; c.onpointercancel = () => { dedo = lupa = null; clearTimeout(largo); };
   c.onpointerup = () => {
+    if (lupa) { const v = presa(), fuera = lupa.fuera; lupa = null; if (v && !fuera) { vibra([30, 40, 60]); manda({ t: 'marcar', id: v[0] }); } return; }
     const z = dedo; dedo = null; clearTimeout(largo); if (!z || !F || z.x < 0 || z.y < 0 || z.x > ANCHO || z.y > ALTO) return; // soltar fuera del mapa cancela
     if (apoyo === 'carga' && f !== 'o') return radio('ORION vuela en órbita. Apunta en el otro mapa.', 'no');
     if (apoyo) { manda(apoyo === 'carga' ? { t: 'carga', ...z } : apoyo === 'torre' ? { t: 'torre', ...z } : { t: 'poder', k: apoyo, ...z }); marcas.push({ ...z, c: '#ffd76a', t: 1 }); apoyo = null; }
@@ -84,13 +92,24 @@ for (const d of $$('.mapa')) {
     pinta();
   };
 }
-// dedo quieto sobre un enemigo: las dos escuadras de ese frente van a por él. Si no hay ninguno cerca, sigue siendo un toque normal
-function marca(f, cx) {
-  if (!dedo || !F) return; let v = null, q = 30 * cx; for (const u of F.u) if (u[2] && u[3] === f) { const d = Math.hypot(u[4] - dedo.x, u[5] - dedo.y) - TIPOS[u[1]].r; if (d < q) { q = d; v = u; } }
-  if (!v) return; dedo = null; vibra([30, 40, 60]); manda({ t: 'marcar', id: v[0] });
+// dedo quieto cerca de un enemigo: sale la lupa. Se desliza a media velocidad para afinar y al soltar se marca el del aro; fuera del mapa, se cancela
+const cerca = (f, x, y, max) => { let v = null; for (const u of F?.u || []) if (u[2] && u[3] === f) { const d = Math.hypot(u[4] - x, u[5] - y) - TIPOS[u[1]].r; if (d < max) { max = d; v = u; } } return v; };
+const presa = () => lupa && cerca(lupa.f, lupa.x, lupa.y, 330);
+function abre(f, cx, cy) { if (!dedo || !cerca(f, dedo.x, dedo.y, 330)) return; const v = cerca(f, dedo.x, dedo.y, 330); lupa = { f, x: dedo.x, y: dedo.y, vx: v[4], vy: v[5], x0: dedo.x, y0: dedo.y, cx, cy }; dedo = null; vibra(30); }
+function pintaLupa() {
+  const c = $('#lupa'); if (lupa && (!F || F.fin)) lupa = null; c.hidden = !lupa; if (!lupa) return;
+  const D = 210, px = devicePixelRatio, g = c.getContext('2d'), k = D / 560, v = presa(), a = v ? [v[4], v[5]] : [lupa.x, lupa.y]; lupa.vx += (a[0] - lupa.vx) * .2; lupa.vy += (a[1] - lupa.vy) * .2; if (c.width !== (D * px | 0)) c.width = c.height = D * px | 0;
+  c.style.left = Math.max(6, Math.min(innerWidth - D - 6, lupa.cx - D / 2)) + 'px'; c.style.top = (lupa.cy > D + 50 ? lupa.cy - D - 44 : lupa.cy + 50) + 'px';
+  g.setTransform(px, 0, 0, px, 0, 0); g.fillStyle = '#0a1732'; g.fillRect(0, 0, D, D); g.translate(D / 2, D / 2); g.scale(k, k); g.translate(-lupa.vx, -lupa.vy); // el elegido, en el centro
+  for (const [x, y, r] of SITIOS[lupa.f].rocas) { g.fillStyle = 'rgba(150,140,150,.3)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  for (const u of F.u) if (u[3] === lupa.f) {
+    const T = TIPOS[u[1]], i = MALO[u[1]], r = Math.max(T.r, 34) * 1.35; if (!u[2]) { g.fillStyle = COLOR[u[3] + u[7]] || '#dff4ff'; g.beginPath(); g.arc(u[4], u[5], T.r * .6, 0, 7); g.fill(); continue; }
+    if (i.complete && i.width) { const q = 2 * r / Math.max(i.width, i.height); g.drawImage(i, u[4] - i.width * q / 2, u[5] - i.height * q / 2, i.width * q, i.height * q); } g.strokeStyle = u === v ? '#ffd76a' : MAL; g.lineWidth = u === v ? 12 : 4; g.beginPath(); g.arc(u[4], u[5], r + 10, 0, 7); g.stroke();
+  }
+  g.setTransform(px, 0, 0, px, 0, 0); g.fillStyle = '#050813d8'; g.fillRect(0, D - 50, D, 50); g.fillStyle = '#ffd76a'; g.textAlign = 'center'; g.font = '700 15px OrionUI'; g.fillText(lupa.fuera ? 'Suelta: cancelar' : v ? `${{ capital: 'Nave capital', base: 'Base', as: 'Su As' }[v[1]] || TIPOS[v[1]].n} · ${v[6]}%` : 'Nadie aquí', D / 2, D - 31);
 }
 function dibuja() {
-  requestAnimationFrame(dibuja); if (!F || document.hidden) return;
+  requestAnimationFrame(dibuja); pintaLupa(); if (!F || document.hidden) return;
   marcas = marcas.filter(z => (z.t -= .02) > 0);
   for (const d of $$('.mapa')) {
     const c = d.querySelector('canvas'), f = d.dataset.f, W = c.clientWidth * devicePixelRatio | 0, H = c.clientHeight * devicePixelRatio | 0; if (!W) continue; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
@@ -108,10 +127,11 @@ function dibuja() {
       if (uf !== f) continue; const p = pos.get(id) || { x, y }; p.x += (x - p.x) * .16; p.y += (y - p.y) * .16; pos.set(id, p);
       const T = TIPOS[k], r = Math.max(min, T.r * (T.v ? 1.15 : .85)); g.fillStyle = b ? MAL : T.v ? COLOR[f + e] : '#dff4ff'; g.beginPath();
       if (b) { g.moveTo(p.x, p.y - r * 1.25); g.lineTo(p.x + r * 1.25, p.y); g.lineTo(p.x, p.y + r * 1.25); g.lineTo(p.x - r * 1.25, p.y); } else if (T.v) g.arc(p.x, p.y, r, 0, 7); else g.rect(p.x - r, p.y - r, r * 2, r * 2); g.fill();
-      if (!b && T.v && sel === f + e) aro(p.x, p.y, r + 1.8 * px / s, '#fff', 1.4); if (esc) aro(p.x, p.y, r * 1.7, '#8dffd8', 1.5); if (id === F.mar) { aro(p.x, p.y, r + 5 * px / s, '#ffd76a', 2.5); aro(p.x, p.y, r + 9 * px / s, '#ffd76a', 1); } if (k === 'as' && !b) aro(p.x, p.y, r + 3.5 * px / s, '#fff', 1);
+      if (!b && T.v && sel === f + e) aro(p.x, p.y, r + 1.8 * px / s, '#fff', 1.4); if (esc) aro(p.x, p.y, r * 1.7, '#8dffd8', 1.5); if (id === F.mar) { aro(p.x, p.y, r + 5 * px / s, '#ffd76a', 2.5); aro(p.x, p.y, r + 9 * px / s, '#ffd76a', 1); } if (id === F.pre) { aro(p.x, p.y, r + 5 * px / s, MAL, 2.5); aro(p.x, p.y, r + 9 * px / s, MAL, 1); } if (k === 'as' && !b) aro(p.x, p.y, r + 3.5 * px / s, '#fff', 1);
       if (!T.v && k !== 'torre') { g.fillStyle = '#000a'; g.fillRect(p.x - 170, p.y + r + 34, 340, 34); g.fillStyle = b ? MAL : '#57d9ff'; g.fillRect(p.x - 170, p.y + r + 34, 3.4 * v, 34); }
     }
     for (const [mf, x, y, r, t, b] of F.mis) if (mf === f) { disco(x, y, r, b ? 'rgba(255,60,40,.35)' : 'rgba(255,215,106,.3)'); aro(x, y, r * Math.max(.08, t / 4), b ? '#ff8a7a' : '#ffd76a', 2); }
+    if (F.car && f === 'o') { const [x, y, x2, y2] = F.car; g.strokeStyle = 'rgba(255,70,50,.45)'; g.lineWidth = ancho('caza') * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); }
     for (const z of marcas) if (z.f === f) aro(z.x, z.y, 60 + 160 * (1 - z.t), z.c, 2);
     if (dedo?.f === f && apoyo === 'carga') { // hasta dónde llegará
       const h = F.u.find(u => u[1] === 'as' && !u[2]); if (h && f === 'o') { const a = Math.atan2(dedo.y - h[5], dedo.x - h[4]), l = Math.max(300, Math.min(CARGA.largo, Math.hypot(dedo.x - h[4], dedo.y - h[5]))), x = h[4] + Math.cos(a) * l, y = h[5] + Math.sin(a) * l; g.strokeStyle = '#8fe6ff88'; g.lineWidth = 130; g.lineCap = 'round'; g.beginPath(); g.moveTo(h[4], h[5]); g.lineTo(x, y); g.stroke(); g.lineCap = 'butt'; aro(x, y, 70, '#fff', 2); }

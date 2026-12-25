@@ -1,4 +1,5 @@
-import { ANCHO, ALTO, PASO, TIPOS, PODERES, FRENTES, SITIOS, ESCUADRAS, COLOR, ROLES, vista, crea, paso, orden, foto, rumbos, viva, blindada, enAsalto } from './sim.js';
+import { ANCHO, ALTO, PASO, TIPOS, PODERES, FRENTES, SITIOS, ESCUADRAS, COLOR, ROLES, vista, crea, paso, orden, foto, rumbos, viva, blindada, enAsalto, ancho, premio, MEDALLAS } from './sim.js';
+import { PASOS, creaGuia, avanza, anota } from './guia.js';
 import { enlace } from './enlace.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], A = '../assets/', calma = matchMedia('(prefers-reduced-motion:reduce)').matches;
 const NOMBRE = { kant: 'Comandante Kant', nilo: 'Nilo', sora: 'Sora Delgado', ilya: 'Ilya Torres' }, C = $('#lienzo'), g = C.getContext('2d');
@@ -29,14 +30,14 @@ let tema = null; const musica = k => { tema = k; for (const [n, a] of Object.ent
 const ult = {}; const suena = (n, v = .4, cada = 90) => { const t = performance.now(); if (mudo || t < callado || t - (ult[n] || 0) < cada) return; ult[n] = t; const a = new Audio(`${A}sfx/${n}.mp3`); a.volume = v; a.play().catch(() => {}); };
 
 /* ---------- estado ---------- */
-let m = null, F = 'o', pausa = false, auto = true, red = { moviles: 0, url: '' }, av = [], fx = [], quemas = { o: [], t: [] }, marcas = [], sacude = 0, fijo = 0, cambio = 0, acum = 0, antes = 0, bajas = 0, alerta = null, lento = 0, destello = 0, letras = [], restos = [], cita = null;
+let m = null, F = 'o', pausa = false, auto = true, red = { moviles: 0, url: '' }, av = [], fx = [], quemas = { o: [], t: [] }, marcas = [], sacude = 0, fijo = 0, cambio = 0, acum = 0, antes = 0, bajas = 0, alerta = null, lento = 0, destello = 0, letras = [], restos = [], cita = null, guia = null, guiaT = 0;
 const cam = { x: 600, y: 1000, z: .85, cerca: 1, gx: 600, gy: 1000 }, B = 400, calor = { o: new Float32Array(40), t: new Float32Array(40) };
 const calienta = (s, n) => { calor[s.f][Math.min(4, s.y / B | 0) * 8 + Math.min(7, s.x / B | 0)] += n; };
 const colorDe = q => COLOR[Object.keys(COLOR).find(k => ESCUADRAS[k[0]][+k[1]] === q)] || '#fff';
 let radioT, urge = 0; const radio = (q, txt, tono = '') => { const r = $('#radio'), t = performance.now(); if (tono !== 'peligro' && t < urge) return; // lo urgente se lee entero
   urge = tono === 'peligro' ? t + 3500 : 0; r.className = tono; if (NOMBRE[q]) r.querySelector('img').src = `${A}v91_assets/${q}.webp`; else r.style.setProperty('--c', colorDe(q)); r.querySelector('b').textContent = NOMBRE[q] || q; r.querySelector('span').textContent = txt; delete r.dataset.off; clearTimeout(radioT); radioT = setTimeout(() => { r.dataset.off = ''; }, 6500); suena(tono === 'peligro' ? 'klaxon' : 'radio', .3, 400); };
 const enfoca = (z, s = 5) => { if (F !== z.f) frente(z.f); cam.gx = z.x; cam.gy = z.y; fijo = antes + s * 1000; };
-function frente(f) { F = f; cambio = antes; alerta = alerta === f ? null : alerta; for (const b of $$('#centro button')) { b.setAttribute('aria-pressed', b.dataset.f === f); b.classList.toggle('alerta', alerta === b.dataset.f); } const c = foco(f); cam.x = cam.gx = c.x; cam.y = cam.gy = c.y; if (m && !m.fin) musica(suenaA()); }
+function frente(f) { F = f; cambio = antes; alerta = alerta === f ? null : alerta; for (const b of $$('#centro nav button')) { b.setAttribute('aria-pressed', b.dataset.f === f); b.classList.toggle('alerta', alerta === b.dataset.f); } const c = foco(f); cam.x = cam.gx = c.x; cam.y = cam.gy = c.y; if (m && !m.fin) musica(suenaA()); }
 const suenaA = () => enAsalto(m, 0) || enAsalto(m, 1) ? 'asalto' : F;
 
 /* ---------- móvil ---------- */
@@ -46,6 +47,7 @@ const hilo = enlace('pc', o => {
   if (o.t === 'mirar') { if (FRENTES.includes(o.f) && Number.isFinite(o.x) && Number.isFinite(o.y)) enfoca({ f: o.f, x: Math.max(0, Math.min(ANCHO, o.x)), y: Math.max(0, Math.min(ALTO, o.y)) }, 9); return; }
   const mal = orden(m, 0, o);
   if (mal) { if (typeof o.n === 'string') av.push({ n: o.n.slice(0, 20), txt: mal }); return; }
+  if (guia && anota(guia, m, o)) { guiaT = 0; suena('achievement', .5, 0); }
   if (o.t === 'poder' || o.t === 'torre') enfoca(o, o.k === 'misil' ? 6 : 4);
   if (o.t === 'atacar' || o.t === 'defender') { marcas.push({ f: o.f, x: o.x, y: o.y, d: o.t === 'defender', t: 1 }); suena('ok', .4); }
 }, r => { if (r.relevo) { pausa = true; return radio('nilo', 'Has abierto Alto Mando en otra ventana. El móvil obedece ahora a esa.', 'peligro'); } if (r.corte) red.moviles = 0; else { if (r.moviles > red.moviles && m) radio('nilo', 'Tableta de mando conectada.', 'bien'); red = r; } avisaEnlace(); });
@@ -53,16 +55,31 @@ const hilo = enlace('pc', o => {
 function avisaEnlace() { const e = $('#enlace'); e.className = red.moviles ? 'si' : ''; e.replaceChildren(); const b = document.createElement('b');
   if (red.moviles) e.textContent = 'Móvil conectado. Elige dificultad y coge la tableta.'; else if (red.url) { b.textContent = red.url; e.append('Abre esto en el móvil: ', b); } else e.textContent = 'Sin móvil: la tableta de mando se abrirá aquí, a la derecha.'; }
 avisaEnlace();
-setInterval(() => { if (!hilo.libre()) return; const van = av; av = []; hilo.manda(m ? { ...foto(m), av: van } : { menu: true }).then(ok => { if (!ok) av = [...van, ...av].slice(-20); }); }, 200);
+setInterval(() => { if (!hilo.libre()) return; const van = av; av = []; hilo.manda(m ? { ...foto(m), av: van, gui: guia?.paso ? { id: guia.paso.id, foco: guia.paso.foco, txt: guia.paso.txt } : null } : { menu: true }).then(ok => { if (!ok) av = [...van, ...av].slice(-20); }); }, 200);
 function tableta(si) { let t = $('#tableta'); if (si && !t) { t = document.createElement('iframe'); t.id = 'tableta'; t.title = 'Tableta de mando'; t.src = 'movil.html?acoplada'; document.body.append(t); } else if (!si) t?.remove(); $('#bTab').setAttribute('aria-pressed', !!si); }
 
 /* ---------- partida ---------- */
-function empieza(dif) { m = crea({ dif, semilla: Date.now() }); av = []; fx = []; marcas = []; letras = []; restos = []; cita = null; lento = destello = 0; quemas = { o: [], t: [] }; bajas = 0; pausa = false; auto = true; alerta = null; calor.o.fill(0); calor.t.fill(0); $('#menu').hidden = $('#final').hidden = true; $('#alto').hidden = $('#pie').hidden = false; botones(); frente('o'); tableta(!red.moviles); radio('kant', 'Dos frentes, comandante. Tú diriges, ORION carga cuando se lo pidas. Derriba su nave capital.'); av.push({ q: 'kant', txt: 'Derriba su nave capital. Mantén el dedo sobre un enemigo y todos irán a por él.', tono: '' }); }
-function acaba() { musica(m.fin); const v = m.fin === 'victoria', e = $('#final'); setTimeout(() => { e.hidden = false; e.style.setProperty('--f', `url(${A}v70_assets/art-${v ? 'victory' : 'defeat'}.webp)`); e.querySelector('h1').textContent = v ? 'Corredor abierto' : 'Base perdida'; e.querySelector('p').textContent = `${v ? 'La última orden del Coro ha dejado de sonar.' : 'El Coro sigue cumpliendo su orden. Kant ya prepara otra flota.'} Batalla de ${m.t / 60 | 0} min ${m.t % 60 | 0} s, ${bajas} unidades perdidas.`; $('#otra').focus(); }, 2600); }
+function empieza(dif, conGuia) { guia = conGuia ? creaGuia() : null; guiaT = 0; m = crea({ dif, semilla: Date.now() }); av = []; fx = []; marcas = []; letras = []; restos = []; cita = null; lento = destello = 0; quemas = { o: [], t: [] }; bajas = 0; pausa = false; auto = true; alerta = null; calor.o.fill(0); calor.t.fill(0); $('#menu').hidden = $('#final').hidden = true; $('#alto').hidden = $('#pie').hidden = false; botones(); frente('o'); tableta(!red.moviles); radio('kant', 'Dos frentes, comandante. Tú diriges, ORION carga cuando se lo pidas. Derriba su nave capital.'); if (!guia) av.push({ q: 'kant', txt: 'Derriba su nave capital. Deja el dedo cerca de un enemigo para marcarlo y todos irán a por él.', tono: '' }); }
+const aprendida = v => { try { return v ? localStorage.setItem('mando_guia', '1') : localStorage.getItem('mando_guia'); } catch { return null; } }; // sin almacenamiento, la guía solo se ofrece otra vez
+function menuGuia() { for (const b of $$('#dif button')) b.classList.toggle('va', aprendida() ? b.dataset.d === '1' : !!b.dataset.g); }
+menuGuia();
+function ensena(ya) { // una lección cada vez, la que sirva ahora
+  if (guia && ya > guiaT) { guiaT = ya + 400; const era = guia.paso; if (avanza(guia, m)) { guia = null; aprendida(true); const r = { q: 'kant', txt: 'Ya sabes todo lo que yo sé. La batalla es tuya, comandante.', tono: 'bien' }; radio(r.q, r.txt, r.tono); av.push(r); } else if (guia.paso && guia.paso !== era) suena('radio', .3, 0); }
+  const e = $('#guia'); e.hidden = !guia?.paso || !!m.fin; if (!e.hidden) { e.querySelector('b').textContent = `Kant · lección ${Math.min(PASOS.length, guia.hechos.size + 1)} de ${PASOS.length}`; e.querySelector('span').textContent = guia.paso.txt; }
+}
+$('#sinGuia').onclick = () => { guia = null; $('#guia').hidden = true; aprendida(true); };
+function resumen(v) {
+  const H = m.hitos, [e, n] = Object.entries(H.esc).sort((a, b) => b[1] - a[1])[0], P = premio(m), un = (k, s, p) => k ? `${k} ${k > 1 ? p : s}` : 'ninguno', caja = $('#resumen'), M = v ? MEDALLAS[P.filter(Boolean).length] : '';
+  const fila = (a, b) => { const d = document.createElement('div'), t = document.createElement('dt'), q = document.createElement('dd'); t.textContent = a; q.textContent = b; d.append(t, q); return d; };
+  caja.querySelector('dl').replaceChildren(fila('Mejor misil', un(H.misil, 'baja', 'bajas').replace('ninguno', 'sin bajas')), fila('Derribos de ORION', un(H.orion, 'enemigo', 'enemigos')), fila('Escuadra más valiosa', n ? `${ESCUADRAS[e[0]][+e[1]]}, ${un(n, 'derribo', 'derribos')}` : 'ninguna'), fila('Combos con PEM', un(H.combo, 'acierto', 'aciertos')), fila('Ataques esquivados', un(H.esquivos, 'vez', 'veces')));
+  caja.querySelector('#medalla').className = M; caja.querySelector('b').textContent = M ? `Medalla de ${M}` : 'Sin medalla: hay que ganar';
+  caja.querySelector('ul').replaceChildren(...['Ganar la batalla', 'Que ORION no caiga', 'Acabar con más de media base'].map((t, i) => { const l = document.createElement('li'); l.className = P[i] ? 'si' : ''; l.textContent = `${P[i] ? 'Hecho' : 'Falta'}: ${t}`; return l; }));
+}
+function acaba() { musica(m.fin); const v = m.fin === 'victoria', e = $('#final'); setTimeout(() => { e.hidden = false; e.style.setProperty('--f', `url(${A}v70_assets/art-${v ? 'victory' : 'defeat'}.webp)`); e.querySelector('h1').textContent = v ? 'Corredor abierto' : 'Base perdida'; e.querySelector('p').textContent = `${v ? 'La última orden del Coro ha dejado de sonar.' : 'El Coro sigue cumpliendo su orden. Kant ya prepara otra flota.'} Batalla de ${m.t / 60 | 0} min ${m.t % 60 | 0} s, ${bajas} unidades perdidas.`; resumen(v); $('#otra').focus(); }, 2600); }
 function botones() { $('#bCam').setAttribute('aria-pressed', auto); $('#bCam').textContent = auto ? 'Cámara automática' : 'Cámara libre'; $('#bPau').textContent = pausa ? 'Seguir' : 'Pausa'; $('#bSon').textContent = mudo ? 'Sin sonido' : 'Sonido'; }
-for (const b of $$('#dif button')) b.onclick = () => empieza(+b.dataset.d);
-$('#otra').onclick = () => { $('#final').hidden = true; m = null; $('#menu').hidden = false; $('#alto').hidden = $('#pie').hidden = true; tableta(false); musica('menu'); avisaEnlace(); }; $('#sale').onclick = () => { location.href = '../index.html'; };
-for (const b of $$('#centro button')) b.onclick = () => { auto = false; frente(b.dataset.f); botones(); };
+for (const b of $$('#dif button')) b.onclick = () => empieza(+b.dataset.d, !!b.dataset.g);
+$('#otra').onclick = () => { $('#final').hidden = true; m = guia = null; menuGuia(); $('#guia').hidden = true; $('#menu').hidden = false; $('#alto').hidden = $('#pie').hidden = true; tableta(false); musica('menu'); avisaEnlace(); }; $('#sale').onclick = () => { location.href = '../index.html'; };
+for (const b of $$('#centro nav button')) b.onclick = () => { auto = false; frente(b.dataset.f); botones(); };
 $('#bCam').onclick = () => { auto = !auto; fijo = 0; botones(); }; $('#bTab').onclick = () => tableta(!$('#tableta')); $('#bSon').onclick = () => { mudo = !mudo; musica(tema); botones(); }; $('#bPau').onclick = () => { pausa = !pausa; botones(); };
 const teclas = new Set(); addEventListener('keyup', e => teclas.delete(e.code)); addEventListener('blur', () => teclas.clear());
 addEventListener('keydown', e => { if (!m || m.fin || e.ctrlKey || e.metaKey) return; if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); $('#bPau').click(); } else if (e.code === 'KeyQ') { auto = false; frente(F === 'o' ? 't' : 'o'); botones(); } else if (e.code === 'KeyC') $('#bCam').click(); else teclas.add(e.code); });
@@ -89,6 +106,8 @@ function camara(dt, ya) {
 }
 
 /* ---------- lo que pasa en la simulación, en imagen y sonido ---------- */
+// lo grande se para a mirarlo; lo pequeño solo da un tirón, para que lo grande siga siendo especial
+const golpe = (n, s) => { sacude = Math.max(sacude, n > 2 ? s : s * .5); if (!calma) lento = Math.max(lento, n > 2 ? 1 : n ? .28 : .15); };
 function sucesos() {
   for (const s of m.sucesos) {
     const aqui = s.f === F;
@@ -96,11 +115,12 @@ function sucesos() {
     else if (s.k === 'listo') suena('module', .25, 500);
     else if (s.k === 'tiro') { calienta(s, .25); if (aqui) suena(s.u === 'artilleria' || s.u === 'crucero' ? 'missile' : 'gun', .13, 110); }
     else if (s.k === 'da') { calienta(s, .5); fx.push({ f: s.f, x: s.x + Math.random() * 24 - 12, y: s.y + Math.random() * 24 - 12, r: s.area ? 90 : 26, t: 0, v: 3.4 }); if (s.area && s.f === 't') quema(s, 70); if (aqui) suena(s.area ? 'explode' : 'hit', .16, 130); }
-    else if (s.k === 'carga') { if (!s.b) enfoca(s, 2.5); fx.push({ f: 'o', x: s.x, y: s.y, x2: s.x2, y2: s.y2, t: 0, v: .8, estela: true }); if (F === 'o') { suena('boost', .7, 0); suena('charged', .4, 0); } }
-    else if (s.k === 'parte') { if (s.txt) letras.push({ f: s.f, x: s.x, y: s.y - 70, txt: s.txt, c: '#8fe6ff', t: 0 }); if (aqui && s.n) { sacude = Math.max(sacude, 12); lento = calma ? 0 : .45; } }
+    else if (s.k === 'carga') { if (!s.b || auto) enfoca(s, 2.5); fx.push({ f: 'o', x: s.x, y: s.y, x2: s.x2, y2: s.y2, t: 0, v: .8, estela: true, b: s.b }); if (F === 'o') { suena('boost', .7, 0); suena('charged', .4, 0); } }
+    else if (s.k === 'amago') { if (auto) enfoca(s, 3); suena('lock', .6, 0); }
+    else if (s.k === 'parte') { if (s.txt) letras.push({ f: s.f, x: s.x, y: s.y - 70, txt: s.txt, c: !s.b ? '#8fe6ff' : s.n ? '#ff8a7a' : '#8dffb0', t: 0 }); if (aqui && s.n) golpe(s.n, 12); }
     else if (s.k === 'asalto') { suena('bossWarn', .7, 0); musica('asalto'); const c = SITIOS.t.casas[1 - s.b]; cita = { f: 't', x: c[0], y: c[1], t: antes + 3600 }; } // primero se ve caer la nave; luego, la base que hay que aguantar
-    else if (s.k === 'bum') { if (s.r < 100) { restos.push({ f: s.f, x: s.x, y: s.y, a: s.a, u: s.u, b: s.b, g: Math.random() - .5, t: 0 }); if (restos.length > 45) restos.shift(); } const gran = s.r > 100; calienta(s, gran ? 60 : 5); if (!s.b) bajas++; for (let i = 0; i < (gran ? 14 : 1); i++) fx.push({ f: s.f, x: s.x + (gran ? Math.random() * 300 - 150 : 0), y: s.y + (gran ? Math.random() * 300 - 150 : 0), r: gran ? 170 : s.r * 2.6, t: -i * .12, v: 1.5 }); if (s.f === 't') quema(s, s.r * 2.4); if (aqui) { suena(s.r > 40 ? 'explodeBig' : 'explode', .4); sacude = Math.max(sacude, gran ? 26 : s.r > 40 ? 7 : 0); } if (gran && !m.fin) enfoca(s, 5); }
-    else if (s.k === 'misil') { calienta(s, 20); if (s.txt) letras.push({ f: s.f, x: s.x, y: s.y - 60, txt: s.txt, c: s.b ? (s.txt[0] === '¡' ? '#8dffb0' : '#ff8a7a') : '#ffd76a', t: 0 }); if (aqui) { lento = 1; destello = calma ? 0 : 1; } fx.push({ f: s.f, x: s.x, y: s.y, r: s.r * 1.5, t: 0, v: .9 }, { f: s.f, x: s.x, y: s.y, r: s.r * 1.3, t: 0, v: 1.2, aro: '#ffd76a' }); if (s.f === 't') quema(s, s.r * 1.5); if (aqui) { suena('explodeBig', .9, 0); callado = performance.now() + 1100; sacude = 30; } }
+    else if (s.k === 'bum') { if (s.r < 100) { restos.push({ f: s.f, x: s.x, y: s.y, a: s.a, u: s.u, b: s.b, g: Math.random() - .5, t: 0 }); if (restos.length > 45) restos.shift(); } const gran = s.r > 100; calienta(s, gran ? 60 : 5); if (!s.b) bajas++; for (let i = 0; i < (gran ? 14 : 1); i++) fx.push({ f: s.f, x: s.x + (gran ? Math.random() * 300 - 150 : 0), y: s.y + (gran ? Math.random() * 300 - 150 : 0), r: gran ? 170 : s.r * 2.6, t: -i * .12, v: 1.5 }); if (s.f === 't') quema(s, s.r * 2.4); if (aqui) { suena(s.r > 40 ? 'explodeBig' : 'explode', .4); sacude = Math.max(sacude, gran ? 26 : s.r > 40 ? 7 : 0); } if (gran && aqui) golpe(9, 30); if (gran && !m.fin) enfoca(s, 5); }
+    else if (s.k === 'misil') { calienta(s, 20); if (s.txt) letras.push({ f: s.f, x: s.x, y: s.y - 60, txt: s.txt, c: s.b ? (s.txt[0] === '¡' ? '#8dffb0' : '#ff8a7a') : '#ffd76a', t: 0 }); if (aqui) { golpe(s.n, 30); destello = calma ? 0 : s.n > 2 ? 1 : .45; } fx.push({ f: s.f, x: s.x, y: s.y, r: s.r * 1.5, t: 0, v: .9 }, { f: s.f, x: s.x, y: s.y, r: s.r * 1.3, t: 0, v: 1.2, aro: '#ffd76a' }); if (s.f === 't') quema(s, s.r * 1.5); if (aqui) { suena('explodeBig', .9, 0); if (s.n > 2) callado = performance.now() + 1100; } }
     else if (s.k === 'escudo') { if (Math.random() < .3) fx.push({ f: s.f, x: s.x, y: s.y, r: 210, t: 0, v: 3, aro: '#8dffd8' }); }
     else if (s.k === 'punto') { if (s.b === 0) suena('rescue', .4, 0); if (s.b === 1 && !aqui) { alerta = s.f; $(`#centro [data-f=${s.f}]`).classList.add('alerta'); } fx.push({ f: s.f, x: s.x, y: s.y, r: 230, t: 0, v: 1, aro: s.b ? '#ff5a4d' : '#57d9ff' }); }
     else { fx.push({ f: s.f, x: s.x, y: s.y, r: s.r || 120, t: 0, v: 1, aro: { pem: '#c79bff', suministro: '#8dffb0', escaner: '#8dffd8', obra: '#ffd76a' }[s.k], lleno: true }); if (aqui) suena({ pem: 'emp', suministro: 'power', escaner: 'lock', obra: 'land' }[s.k], .5, 0); }
@@ -146,7 +166,8 @@ function dibuja(alfa, ya) {
     const giro = fijoS ? (d[3] || !T.v ? null : 0) : u.a + d[2]; sprite(img, x, y, d[1], giro);
     if (m.t - u.golpe < .07 && !calma) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = T.r > 100 ? .25 : .7; sprite(img, x, y, d[1], giro); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
     if (v < .35 && !pausa && fx.length < 260 && Math.random() < .09) fx.push({ f: F, x: x + (Math.random() - .5) * T.r, y: y + (Math.random() - .5) * T.r, r: T.r * .8, t: 0, v: .7, humo: true });
-    if (u.id === m.marca?.id) { g.setLineDash([26, 15]); g.lineDashOffset = calma ? 0 : ya / 16; aro(x, y, T.r * 1.25 + 14, '#ffd76a', 6); g.setLineDash([]); letra('Objetivo', x, y + T.r * 1.25 + 52, 28, '#ffd76a'); }
+    if (u.id === m.marca[1]?.id) { g.setLineDash([26, 15]); g.lineDashOffset = calma ? 0 : -ya / 16; aro(x, y, T.r * 1.25 + 14, '#ff5a4d', 6); g.setLineDash([]); letra('Van a por él', x, y + T.r * 1.25 + 52, 28, '#ff9a90'); }
+    if (u.id === m.marca[0]?.id) { g.setLineDash([26, 15]); g.lineDashOffset = calma ? 0 : ya / 16; aro(x, y, T.r * 1.25 + 14, '#ffd76a', 6); g.setLineDash([]); letra('Objetivo', x, y + T.r * 1.25 + 52, 28, '#ffd76a'); }
     if (blindada(m, u)) { g.globalAlpha = .34 + Math.sin(ya / 400) * .08; sprite(I.escudo, x, y, 430, null); g.globalAlpha = 1; }
     if (u.pem > 0) aro(x, y, T.r * (1.1 + Math.random() * .25), '#c79bff', 4);
   }
@@ -157,16 +178,19 @@ function dibuja(alfa, ya) {
   for (const b of m.balas) if (b.f === F && TIPOS[b.k].area) sprite(b.b ? I.misilM : I.misil, b.x, b.y, 58, Math.atan2(b.oy - b.y, b.ox - b.x) + (b.b ? PI : 0));
   for (const e of fx) if (e.f === F && e.t >= 0) {
     if (e.humo) { g.fillStyle = `rgba(38,36,44,${.5 * (1 - e.t)})`; g.beginPath(); g.arc(e.x, e.y - e.t * 46, e.r * (.35 + e.t * .8), 0, 7); g.fill(); continue; }
-    if (e.estela) { const q = g.createLinearGradient(e.x, e.y, e.x2, e.y2); q.addColorStop(0, '#57d9ff00'); q.addColorStop(1, '#dff8ff'); g.globalCompositeOperation = 'lighter'; g.globalAlpha = (1 - e.t) * .8; g.strokeStyle = q; g.lineCap = 'round'; g.lineWidth = 62 * (1 - e.t); const k = Math.min(1, e.t * 2.1); g.beginPath(); g.moveTo(e.x, e.y); g.lineTo(e.x + (e.x2 - e.x) * k, e.y + (e.y2 - e.y) * k); g.stroke(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; continue; }
+    if (e.estela) { const q = g.createLinearGradient(e.x, e.y, e.x2, e.y2); q.addColorStop(0, e.b ? '#ff3a2a00' : '#57d9ff00'); q.addColorStop(1, e.b ? '#ffb09a' : '#dff8ff'); g.globalCompositeOperation = 'lighter'; g.globalAlpha = (1 - e.t) * .8; g.strokeStyle = q; g.lineCap = 'round'; g.lineWidth = 62 * (1 - e.t); const k = Math.min(1, e.t * 2.1); g.beginPath(); g.moveTo(e.x, e.y); g.lineTo(e.x + (e.x2 - e.x) * k, e.y + (e.y2 - e.y) * k); g.stroke(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; continue; }
     if (e.aro) { g.globalAlpha = 1 - e.t; if (e.lleno) { g.fillStyle = e.aro + '33'; g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill(); } aro(e.x, e.y, e.r * (.35 + .65 * Math.sqrt(e.t)), e.aro, 8 * (1 - e.t) + 2); } else { g.globalAlpha = e.t > .75 ? (1 - e.t) * 4 : 1; sprite(BUM[Math.min(3, e.t * 4 | 0)], e.x, e.y, e.r * (1.3 + e.t * .7), 0); } g.globalAlpha = 1; }
   pintaNiebla(); g.drawImage(niebla, 0, 0, ANCHO, ALTO);
+  for (const u of m.u) if (u.b && u.f === F && u.carga && !u.carga.va) { // por aquí va a pasar su As
+    const c = u.carga; g.strokeStyle = `rgba(255,70,50,${calma ? .3 : .22 + .14 * Math.sin(ya / 70)})`; g.lineCap = 'butt'; g.lineWidth = ancho('caza') * 2; g.beginPath(); g.moveTo(u.x, u.y); g.lineTo(c.x, c.y); g.stroke(); letra('¡Su As carga!', (u.x + c.x) / 2, (u.y + c.y) / 2 - 110, 40, '#ff9a90');
+  }
   for (const z of m.misiles) if (z.f === F) { const c = z.b ? '#ff5a4d' : '#ffd76a', k = z.t / 4; g.fillStyle = c + '2b'; g.beginPath(); g.arc(z.x, z.y, z.r, 0, 7); g.fill(); aro(z.x, z.y, z.r, c, 5); aro(z.x, z.y, z.r * k, c, 3); if (k < .3) { const y = z.y - k * 3600, q = g.createLinearGradient(0, y - 900, 0, y); q.addColorStop(0, c + '00'); q.addColorStop(1, '#fff3dc'); g.fillStyle = q; g.beginPath(); g.moveTo(z.x - 6, y - 900); g.lineTo(z.x + 6, y - 900); g.lineTo(z.x + 26, y); g.lineTo(z.x - 26, y); g.fill(); sprite(z.b ? I.misilM : I.misil, z.x, y, 190, z.b ? -PI / 2 : PI / 2); // el dibujo del Coro mira a la izquierda
     } }
   for (const q of m.p) if (q.f === F) letra(ROLES[q.rol].n, q.x, q.y + 132, 30, q.b === 0 ? '#8fe6ff' : q.b === 1 ? '#ff9a90' : '#dfe6f2');
   for (const [f, e, x, y, hx, hy, o] of rumbos(m)) if (f === F) { // la orden, a la vista: de la escuadra a su destino
     const c = COLOR[f + e], a = Math.atan2(hy - y, hx - x), d = Math.hypot(hx - x, hy - y); if (d < 90) continue;
     g.globalAlpha = .85; g.strokeStyle = c; g.lineWidth = 7; g.lineCap = 'butt'; g.setLineDash([34, 22]); g.lineDashOffset = calma ? 0 : -ya / 14; g.beginPath(); g.moveTo(x + Math.cos(a) * 50, y + Math.sin(a) * 50); g.lineTo(hx - Math.cos(a) * 34, hy - Math.sin(a) * 34); g.stroke(); g.setLineDash([]);
-    g.fillStyle = c; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - Math.cos(a - .45) * 52, hy - Math.sin(a - .45) * 52); g.lineTo(hx - Math.cos(a + .45) * 52, hy - Math.sin(a + .45) * 52); g.fill(); g.globalAlpha = 1; if (m.marca?.f !== f) letra(`${ESCUADRAS[f][e]} ${o === 'defender' ? 'defiende' : 'ataca'}`, hx, hy - 34, 32, c);
+    g.fillStyle = c; g.beginPath(); g.moveTo(hx, hy); g.lineTo(hx - Math.cos(a - .45) * 52, hy - Math.sin(a - .45) * 52); g.lineTo(hx - Math.cos(a + .45) * 52, hy - Math.sin(a + .45) * 52); g.fill(); g.globalAlpha = 1; if (m.marca[0]?.f !== f) letra(`${ESCUADRAS[f][e]} ${o === 'defender' ? 'defiende' : 'ataca'}`, hx, hy - 34, 32, c);
   }
   for (const z of marcas) if (z.f === F) { const c = z.d ? '#8dffb0' : '#ffd76a'; g.globalAlpha = z.t; aro(z.x, z.y, 40 + 90 * z.t, c, 6); aro(z.x, z.y, 14, c, 6); g.globalAlpha = 1; }
   for (const l of letras) if (l.f === F) { g.globalAlpha = Math.min(1, (1 - l.t) * 3); letra(l.txt, l.x, l.y - l.t * 90, 62 * (l.t < .06 ? 1.6 - l.t * 10 : 1), l.c); g.globalAlpha = 1; }
@@ -183,9 +207,9 @@ function bucle(ya) {
     // el misil manda: la cámara baja con él, el tiempo se frena al caer y la música se calla un momento
     const z = m.misiles.find(z => z.f === F && z.t < 1.4); for (const q of m.misiles) { if (q.b && !q.visto) { q.visto = true; if (auto) enfoca(q, 5.5); } if (q.t < 1.2 && !q.oido && q.f === F) { q.oido = true; suena('missile', .6, 0); } }
     cam.cerca += ((z || lento > .3 ? calma ? 1 : 1.5 : 1) - cam.cerca) * (1 - Math.exp(-real * (z ? 2.6 : 2))); lento = Math.max(0, lento - real / 1.1); destello *= Math.exp(-real * 4.5);
-    dt = real * (lento ? 1 - .85 * Math.min(1, lento * 1.6) : z && z.t < .25 ? .4 : 1); const vol = performance.now() < callado ? .02 : .32; for (const a of Object.values(MUS)) if (Math.abs(a.volume - vol) > .005) a.volume += (vol - a.volume) * (1 - Math.exp(-real * (vol < .1 ? 20 : 1.5)));
+    dt = real * (lento ? 1 - .85 * Math.min(1, lento * 1.6) : z && z.t < .25 ? .4 : 1) * (guia?.paso?.id === 'esquivar' ? .35 : 1); const vol = performance.now() < callado ? .02 : .32; for (const a of Object.values(MUS)) if (Math.abs(a.volume - vol) > .005) a.volume += (vol - a.volume) * (1 - Math.exp(-real * (vol < .1 ? 20 : 1.5)));
     for (const z of restos) z.t += dt / 20; restos = restos.filter(z => z.t < 1); for (const l of letras) l.t += real / 2.6; letras = letras.filter(l => l.t < 1);
     acum += dt; while (acum >= PASO) { acum -= PASO; for (const u of m.u) { u.px = u.x; u.py = u.y; } paso(m); } sucesos(); for (const e of fx) e.t += dt * e.v; fx = fx.filter(e => e.t < 1); for (const z of marcas) z.t -= dt * .7; marcas = marcas.filter(z => z.t > 0); sacude *= Math.exp(-dt * 6); }
-  camara(real, ya); dibuja(acum / PASO, ya); marcador();
+  if (!pausa) ensena(ya); camara(real, ya); dibuja(acum / PASO, ya); marcador();
 }
 requestAnimationFrame(bucle); addEventListener('pointerdown', () => { if (!m) musica('menu'); }, { once: true });

@@ -1,6 +1,6 @@
 // node --test mando/
 import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http';
-import { crea, paso, orden, foto, viva, precio, blindada, mira, TIPOS, SITIOS, PASO } from './sim.js'; import { servidor } from './servidor.mjs';
+import { crea, paso, orden, foto, viva, precio, blindada, mira, premio, TIPOS, SITIOS, PASO } from './sim.js'; import { servidor } from './servidor.mjs'; import { PASOS, creaGuia, avanza, anota } from './guia.js';
 const corre = (m, s) => { for (let i = 0; i < s / PASO; i++) paso(m); };
 const mias = (m, f, e) => m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v && (e === undefined || u.e === e));
 
@@ -59,6 +59,27 @@ test('ORION carga, no sufre mientras atraviesa, recarga y vuelve si cae', () => 
   v.x = o.x + 400; v.y = o.y; const x0 = o.x; assert.equal(orden(m, 0, { t: 'carga', f: 'o', x: o.x + 800, y: o.y }), ''); corre(m, .7); assert.ok(v.vida <= 0); assert.ok(o.x > x0 + 700); assert.equal(o.vida, TIPOS.as.vida); assert.equal(orden(m, 0, { t: 'carga', f: 'o', x: 0, y: 0 }), 'ORION recarga');
   o.vida = 0; m.u = m.u.filter(u => u !== o); m.vuelve = m.t + 1; corre(m, 2); assert.ok(viva(m, 0, 'as'));
 });
+const as = (m, x, y) => { const u = { ...m.u.find(u => u.b && u.k === 'caza'), id: 7777, k: 'as', x, y, vida: TIPOS.as.vida, dx: null }; m.u.push(u); return u; };
+test('el As del Coro avisa, se le esquiva y el PEM lo para', () => {
+  const prueba = que => {
+    const m = crea(); m.cred = [-1e6, -1e6]; m.u = m.u.filter(u => !u.b || !TIPOS[u.k].v || u.k === 'caza').filter((u, i, l) => !u.b || u.k !== 'caza' || l.findIndex(v => v.b && v.k === 'caza') === i); const a = as(m, 1500, 1250), us = mias(m, 'o').filter(u => u.k !== 'as'); m.u = m.u.filter(u => !(u.b && u.k === 'caza')); us.forEach((u, i) => { u.x = 1200 - i * 60; u.y = 1250; u.vida = 100; u.dx = null; u.ord = 'defender'; u.hx = u.x; u.hy = u.y; }); mira(m); m.ener[0] = 100;
+    assert.equal(orden(m, 1, { t: 'carga', f: 'o', x: 700, y: 1250 }), ''); assert.ok(foto(m).car); assert.match(m.radio.at(-1).txt, /Esquiva/); corre(m, .3);
+    if (que === 'esquiva') assert.equal(orden(m, 0, { t: 'esquivar' }), ''); if (que === 'pem') assert.equal(orden(m, 0, { t: 'poder', k: 'pem', f: 'o', x: a.x, y: a.y }), ''); corre(m, 2.4); return us.filter(u => u.vida <= 0).length;
+  };
+  const nada = prueba('nada'); assert.ok(nada >= 3); assert.ok(prueba('esquiva') < nada / 2); assert.equal(prueba('pem'), 0);
+});
+test('el Coro marca, desiste a los 20 s y su combo deja escapar a quien esquiva pronto', () => {
+  const m = crea(), o = viva(m, 0, 'as'); m.cred = [-1e6, -1e6]; o.vida = 1e6; o.ve = true; assert.equal(orden(m, 1, { t: 'marcar', id: o.id }), ''); assert.equal(foto(m).pre, o.id); o.ve = true; corre(m, 21); assert.equal(m.marca[1], null);
+  const n = crea(), us = mias(n, 't'); n.cred = [-1e6, -1e6]; n.p.find(p => p.rol === 'silo').b = 1; n.ener[1] = 100; us.forEach((u, i) => { u.x = 1000 + i * 30; u.y = 1650; }); orden(n, 1, { t: 'poder', k: 'misil', f: 't', x: 1070, y: 1650, combo: true }); assert.match(n.radio.at(-1).txt, /Combo/); corre(n, .5); orden(n, 0, { t: 'esquivar' }); corre(n, 3.8); assert.ok(us.filter(u => u.vida > 0).length >= us.length - 1); assert.ok(n.ener[1] < 20);
+});
+test('la guía enseña las siete cosas, con simulacro de misil, y acaba', () => {
+  const m = crea({ dif: 0 }), g = creaGuia(); assert.equal(avanza(g, m), false); assert.equal(g.paso.id, 'mandar');
+  assert.ok(anota(g, m, { t: 'atacar' })); avanza(g, m); assert.equal(g.paso.id, 'silo'); m.p.find(p => p.rol === 'silo').b = 0; m.t = 71; avanza(g, m); assert.ok(m.misiles.some(z => z.b)); avanza(g, m); assert.equal(g.paso.id, 'esquivar');
+  anota(g, m, { t: 'esquivar' }); m.misiles.length = 0; for (const o of [{ t: 'carga' }, { t: 'marcar' }, { t: 'poder', k: 'misil', f: 'o', x: 9, y: 9 }]) anota(g, m, o); assert.ok(!g.hechos.has('combo')); m.misiles.push({ b: 0, f: 'o', x: 100, y: 100, t: 3 }); anota(g, m, { t: 'poder', k: 'pem', f: 'o', x: 120, y: 100 }); assert.equal(avanza(g, m), true); assert.equal(g.hechos.size, PASOS.length);
+});
+test('el resumen cuenta los derribos de cada escuadra y la medalla', () => {
+  const m = crea({ dif: 0, semilla: 2 }); corre(m, 240); assert.ok(Object.values(m.hitos.esc).reduce((a, n) => a + n, 0) > 0); const n = crea(); n.fin = 'victoria'; assert.deepEqual(premio(n), [true, true, true]); n.hitos.caida = 1; viva(n, 0, 'base').vida = 100; assert.deepEqual(foto(n).pri, [true, false, false]);
+});
 test('PEM y misil hacen combo', () => {
   const golpe = pem => { const m = crea(), c = viva(m, 1, 'capital'); m.p.find(p => p.rol === 'silo').b = 0; m.ener[0] = 100; if (pem) orden(m, 0, { t: 'poder', k: 'pem', f: 'o', x: c.x, y: c.y }); orden(m, 0, { t: 'poder', k: 'misil', f: 'o', x: c.x, y: c.y }); m.misiles[0].t = 0; paso(m); return TIPOS.capital.vida - c.vida; };
   assert.ok(golpe(true) > golpe(false) * 1.5);
@@ -66,7 +87,7 @@ test('PEM y misil hacen combo', () => {
 test('marcar: las dos escuadras siguen al objetivo y quedan libres al caer', () => {
   const m = crea(), v = m.u.find(u => u.b && u.k === 'tanque'), us = mias(m, 't'); m.cred = [-1e6, -1e6]; m.u = m.u.filter(u => !u.b || u === v || !TIPOS[u.k].v); assert.match(orden(m, 0, { t: 'marcar', id: v.id }), /vista/); assert.match(orden(m, 0, { t: 'marcar', id: 'x' }), /vista/);
   v.x = 1000; v.y = 1450; v.vida = 1e4; mira(m); assert.equal(orden(m, 0, { t: 'marcar', id: v.id }), ''); assert.ok(us.every(u => u.marca === v.id)); corre(m, 8); const d = () => Math.min(...us.map(u => Math.hypot(u.x - v.x, u.y - v.y))); assert.ok(d() < 300); assert.equal(foto(m).mar, v.id);
-  v.vida = 1; corre(m, 3); assert.equal(m.marca, null); assert.ok(us.filter(u => u.vida > 0).every(u => !u.marca && !u.ord));
+  v.vida = 1; corre(m, 3); assert.equal(m.marca[0], null); assert.ok(us.filter(u => u.vida > 0).every(u => !u.marca && !u.ord));
 });
 test('la órbita ganada acaba con la base: no hay tablas', () => {
   const m = crea(), base = viva(m, 1, 'base'); m.cred = [-1e6, -1e6]; m.u = m.u.filter(u => u.f === 'o' ? !u.b : !TIPOS[u.k].v); corre(m, 10); assert.ok(base.vida < TIPOS.base.vida); m.u.push(...m.u.filter(u => u.k === 'fragata').map((u, i) => ({ ...u, id: 9000 + i }))); corre(m, 900); assert.equal(m.fin, 'victoria');

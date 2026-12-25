@@ -11,7 +11,7 @@ Publicado con GitHub Pages desde la rama `main`.
 
 Dos ejércitos llevados por IA pelean en órbita y en tierra. El jugador es el comandante: desde el móvil manda escuadras, levanta torres y lanza ataques orbitales, y el PC enseña la batalla.
 
-Cada punto sirve para algo: el silo da el misil, los radares dan vista y alcance, el astillero y el taller abaratan, y el reactor acelera la energía. Si el Coro lanza un misil, el móvil enseña «¡Esquivar!». Al caer una nave capital, quien la pierde lanza un último asalto de 75 s contra una base sin escudo; después, la flota rival bombardea la suya. ORION carga a tu orden, el PEM con el misil encima hace combo y mantener el dedo sobre un enemigo lo marca para las dos escuadras de ese frente.
+Cada punto sirve para algo: el silo da el misil, los radares dan vista y alcance, el astillero y el taller abaratan, y el reactor acelera la energía. Si el Coro lanza un misil, el móvil enseña «¡Esquivar!». Al caer una nave capital, quien la pierde lanza un último asalto de 75 s contra una base sin escudo; después, la flota rival bombardea la suya. ORION carga a tu orden, el PEM con el misil encima hace combo y dejar el dedo cerca de un enemigo abre una lupa para marcarlo. El Coro usa las mismas armas, siempre con aviso. «Primera batalla» enseña todo esto paso a paso (`mando/guia.js`), y al acabar hay resumen y medalla.
 
 - Jugar: doble clic en `mando/JUGAR.cmd` (o `npm run mando`) y abrir `http://127.0.0.1:8773/mando/`. No necesita instalar nada.
 - Móvil: `mando/movil.html` por la misma dirección. El servidor solo escucha en el equipo; al móvil se llega por Tailscale.
