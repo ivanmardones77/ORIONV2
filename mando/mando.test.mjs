@@ -1,6 +1,6 @@
 // node --test mando/
 import test from 'node:test'; import assert from 'node:assert/strict'; import http from 'node:http';
-import { crea, paso, orden, foto, viva, precio, blindada, mira, premio, TIPOS, SITIOS, PASO } from './sim.js'; import { servidor } from './servidor.mjs'; import { PASOS, creaGuia, avanza, anota } from './guia.js';
+import { crea, paso, orden, foto, viva, precio, blindada, mira, premio, ocurre, galones, TIPOS, MAPAS, FRENTES, ANCHO, PREMIO, PASO } from './sim.js'; import { servidor } from './servidor.mjs'; import { PASOS, creaGuia, avanza, anota } from './guia.js';
 const corre = (m, s) => { for (let i = 0; i < s / PASO; i++) paso(m); };
 const mias = (m, f, e) => m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v && (e === undefined || u.e === e));
 
@@ -16,7 +16,7 @@ test('la orden del comandante pesa más que la IA y «libre» se la devuelve', (
   orden(m, 0, { t: 'libre', ids }); assert.ok(vivos.every(u => u.ord === ''));
 });
 test('nadie se queda atascado si el destino cae dentro de una torre o una roca', () => {
-  const m = crea(), us = mias(m, 't'), torre = m.u.find(u => !u.b && u.f === 't' && u.k === 'torre'), [rx, ry] = SITIOS.t.rocas[6]; m.u = m.u.filter(u => !u.b || !TIPOS[u.k].v); m.cred[1] = -1e6;
+  const m = crea(), us = mias(m, 't'), torre = m.u.find(u => !u.b && u.f === 't' && u.k === 'torre'), [rx, ry] = MAPAS[0].t.rocas[6]; m.u = m.u.filter(u => !u.b || !TIPOS[u.k].v); m.cred[1] = -1e6;
   orden(m, 0, { t: 'atacar', ids: us.slice(0, 1).map(u => u.id), f: 't', x: torre.x, y: torre.y }); orden(m, 0, { t: 'defender', ids: us.slice(1, 2).map(u => u.id), f: 't', x: rx, y: ry });
   corre(m, 22); assert.equal(us[0].dx === null || !us[0].ord, true); assert.equal(us[1].dx, null); assert.equal(us[1].ord, 'defender');
 });
@@ -79,6 +79,31 @@ test('la guía enseña las siete cosas, con simulacro de misil, y acaba', () => 
 });
 test('el resumen cuenta los derribos de cada escuadra y la medalla', () => {
   const m = crea({ dif: 0, semilla: 2 }); corre(m, 240); assert.ok(Object.values(m.hitos.esc).reduce((a, n) => a + n, 0) > 0); const n = crea(); n.fin = 'victoria'; assert.deepEqual(premio(n), [true, true, true]); n.hitos.caida = 1; viva(n, 0, 'base').vida = 100; assert.deepEqual(foto(n).pri, [true, false, false]);
+});
+test('los tres mapas son justos y nada tapa un punto ni una base', () => {
+  const d = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  for (const M of MAPAS) for (const f of FRENTES) {
+    const { casas, puntos, rocas } = M[f]; for (const [x, y, rol] of puntos) if (rol === 'silo' || rol === 'reactor') assert.ok(Math.abs(d([x, y], casas[0]) - d([x, y], casas[1])) < 1, M.n + rol);
+    for (const k of rocas) for (const j of rocas) if (k !== j) assert.ok(d(k, j) > k[2] + j[2] + 70, `${M.n} ${f}: entre ${k} y ${j} no cabe un tanque`);
+    for (const k of rocas) { for (const p of puntos) assert.ok(d(k, p) > k[2] + 110, `${M.n} ${f} roca ${k} en ${p}`); for (const c of casas) assert.ok(d(k, c) > k[2] + 230, `${M.n} ${f} roca ${k} en la base`); }
+  }
+  for (const mapa of [0, 1, 2]) { const m = crea({ mapa, semilla: 3 }); corre(m, 150); assert.ok(m.p.some(p => p.b >= 0), 'nadie captura en ' + MAPAS[mapa].n); assert.equal(foto(m).map, mapa); }
+});
+test('el Coro esquiva en Difícil, no en Fácil, y el PEM lo clava', () => {
+  const tira = (dif, pem) => { let n = 0; for (let semilla = 1; semilla < 9; semilla++) { const m = crea({ dif, semilla }), us = m.u.filter(u => u.b && u.k === 'tanque'); m.cred = [-1e6, -1e6]; m.prox = 1e9; m.u = m.u.filter(u => u.b ? us.includes(u) || !TIPOS[u.k].v : !TIPOS[u.k].v); m.p.find(p => p.rol === 'silo').b = 0; m.ener[0] = 100; us.forEach((u, i) => { u.x = 1560 + i * 30; u.y = 1650; u.vida = 150; u.ord = 'defender'; u.hx = u.x; u.hy = u.y; });
+    if (pem) orden(m, 0, { t: 'poder', k: 'pem', f: 't', x: 1600, y: 1650 }); orden(m, 0, { t: 'poder', k: 'misil', f: 't', x: 1600, y: 1650 }); corre(m, 4.2); n += us.filter(u => u.vida <= 0).length; } return n; };
+  const facil = tira(0), dificil = tira(2); assert.equal(facil, 32); assert.ok(dificil < 12, 'caen ' + dificil); assert.equal(tira(2, true), 32);
+});
+test('sucesos: el convoy paga, la nave a la deriva se suma y la tormenta ciega un rato', () => {
+  const pon = (k, f, b) => { const m = crea(); m.cred = [0, 0]; m.auto = false; m.u = m.u.filter(u => !TIPOS[u.k].v || u.f === f && u.b === b); ocurre(m, k); m.u.filter(u => TIPOS[u.k].v).forEach((u, i) => { u.x = m.ev.x + i * 30 - 60; u.y = m.ev.y + 40; u.dx = null; }); return m; };
+  const a = pon('convoy', 't', 0); corre(a, 7); assert.equal(a.ev, null); assert.ok(a.cred[0] > PREMIO && a.cred[1] < PREMIO); assert.ok(a.prox > a.t + 60);
+  const n = m => m.u.filter(u => u.b && u.k === 'crucero').length, c = pon('deriva', 'o', 1), n0 = n(c); corre(c, 7); assert.equal(n(c), n0 + 1); assert.match(c.radio.map(r => r.txt).join(), /Coro se queda con la nave/);
+  const t = crea(), v = t.u.find(u => u.b && u.k === 'tanque'), o = t.u.find(u => !u.b && u.k === 'tanque'); t.u = t.u.filter(u => !TIPOS[u.k].v || u === v || u === o); o.x = 1400; o.y = 1000; v.x = 1750; v.y = 1000; mira(t); assert.ok(v.ve); ocurre(t, 'tormenta'); mira(t); assert.ok(!v.ve); corre(t, 31); assert.equal(t.ev, null);
+});
+test('veteranía: los derribos dan galones, las bajas los quitan y perder la escuadra los borra', () => {
+  const m = crea(), us = mias(m, 't', 0), malo = m.u.find(u => u.b && u.k === 'tanque'); m.cred = [-1e6, -1e6]; m.vet.t0.n = 3; malo.vida = 1; malo.ve = true; m.u = m.u.filter(u => !u.b || u === malo || !TIPOS[u.k].v); us.forEach(u => { u.x = 1000; u.y = 1500 + u.id; }); malo.x = 1100; malo.y = 1500; m.u = m.u.filter(u => u.b || us.includes(u) || !TIPOS[u.k].v); corre(m, 3);
+  assert.equal(m.vet.t0.n, 4); assert.equal(galones(m, us[0]), 1); assert.equal(foto(m).gal.t0, 1); assert.match(m.radio.map(r => r.txt).join(), /Charlie gana su primer galón/);
+  const caza = () => { m.misiles.push({ b: 1, f: 't', x: us[0].x, y: us[0].y, r: 900, t: 0 }); us.forEach(u => { u.vida = Math.min(u.vida, 40); }); paso(m); }; caza(); assert.equal(m.vet.t0.n, 0); assert.match(m.radio.map(r => r.txt).join(), /perdido a Charlie entera/);
 });
 test('PEM y misil hacen combo', () => {
   const golpe = pem => { const m = crea(), c = viva(m, 1, 'capital'); m.p.find(p => p.rol === 'silo').b = 0; m.ener[0] = 100; if (pem) orden(m, 0, { t: 'poder', k: 'pem', f: 'o', x: c.x, y: c.y }); orden(m, 0, { t: 'poder', k: 'misil', f: 'o', x: c.x, y: c.y }); m.misiles[0].t = 0; paso(m); return TIPOS.capital.vida - c.vida; };

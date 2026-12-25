@@ -1,4 +1,4 @@
-import { ANCHO, ALTO, PASO, TIPOS, PODERES, FRENTES, SITIOS, ESCUADRAS, COLOR, ROLES, vista, crea, paso, orden, foto, rumbos, viva, blindada, enAsalto, ancho, premio, MEDALLAS } from './sim.js';
+import { ANCHO, ALTO, PASO, TIPOS, PODERES, FRENTES, MAPAS, SUCESOS, ESCUADRAS, COLOR, ROLES, vista, alcanza, tormenta, galones, terreno, crea, paso, orden, foto, rumbos, viva, blindada, enAsalto, ancho, premio, MEDALLAS } from './sim.js';
 import { PASOS, creaGuia, avanza, anota } from './guia.js';
 import { enlace } from './enlace.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], A = '../assets/', calma = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -9,20 +9,24 @@ const carga = n => { const i = new Image(); i.src = A + n; return i; }, PI = Mat
 // [archivo, largo en el mapa, giro para que el morro mire a la derecha (null: no gira)]
 const ARTE = {
   caza: [['v114_art/mara', 74, PI / 2], ['v169_td/drone', 74, PI / 2]], fragata: [['v114_art/frigate', 112, PI / 2], ['v169_td/porta', 132, PI / 2]], crucero: [['v114_art/command', 215, PI / 2], ['v114_art/carrier', 225, -PI / 2]],
-  hospital: [['v114_art/medical', 118, PI / 2]], as: [['v114_art/hero', 96, PI / 2], ['v169_td/ace', 100, PI / 2]], dron: [['v111_sprites/repair-drone', 64, null], ['v113_sprites/drone', 66, null]],
+  hospital: [['v114_art/medical', 118, PI / 2]], as: [['v114_art/hero', 96, PI / 2], ['v169_td/ace', 100, PI / 2]], dron: [['mando_art/dron-orion', 78, PI / 2], ['v113_sprites/drone', 66, null]],
   tanque: [['v107_art/tank', 98, PI / 2], ['v113_sprites/armored', 98, PI / 2]], artilleria: [['v113_sprites/morph-1', 104, PI / 2], ['v113_sprites/boss-missiles', 104, PI / 2]], reparador: [['v113_sprites/repair', 98, PI / 2]],
-  mecha: [['v113_sprites/mecha-stride-', 122, null, 4], ['v113_sprites/skater-', 122, null, 6]], torre: [['v169_td/canon', 104, 0], ['v169_td/canon', 104, 0]], capital: [['v169_td/buoy', 330, null], ['v169_td/boss-core', 360, null]], base: [['v169_td/pad', 310, null], ['v169_td/mina', 310, null]],
+  mecha: [['mando_art/mecha-orion-', 146, PI / 2, 4], ['mando_art/mecha-coro-', 156, PI / 2, 4]], torre: [['v169_td/canon', 104, 0], ['mando_art/torre-coro', 124, 0]], capital: [['mando_art/capital-orion', 390, null], ['mando_art/capital-coro', 420, null]], base: [['mando_art/base-orion', 340, null], ['mando_art/base-coro', 360, null]],
+};
+const ROTO = { // dibujo dañado propio, si lo hay: [nuestro, del Coro]
+  caza: ['mando_art/caza-orion-mal'], fragata: ['mando_art/fragata-orion-mal'], crucero: ['v114_art/command-damaged', 'mando_art/crucero-coro-mal'], hospital: ['v114_art/medical-damaged'], as: ['mando_art/orion-mal'], tanque: ['mando_art/tanque-orion-mal', 'mando_art/tanque-coro-mal'],
+  artilleria: [null, 'mando_art/artilleria-coro-mal'], torre: [null, 'mando_art/torre-coro-mal'], capital: ['mando_art/capital-orion-mal', 'mando_art/capital-coro-mal'], base: ['mando_art/base-orion-mal', 'mando_art/base-coro-mal'],
 };
 for (const par of Object.values(ARTE)) for (const a of par) a.img = a[3] ? Array.from({ length: a[3] }, (_, i) => carga(`${a[0]}${i + 1}.webp`)) : [carga(a[0] + '.webp')];
-const I = { nebula: carga('v158/sky-nebula.jpg'), planeta: carga('total/planet.webp'), suelo: carga('v158/tex-canyon.webp'), punto: carga('v169_td/freno.webp'), pad: carga('v169_td/pad.webp'), escudo: carga('v80_assets/shield-bubble.webp'), misil: carga('v80_assets/missile-player.webp'), misilM: carga('v80_assets/missile-enemy.webp') };
+const CIELO = MAPAS.map(M => carga(M.cielo)), SUELO = MAPAS.map(M => carga(M.suelo)), PUNTO = Object.fromEntries(Object.keys(ROLES).map(k => [k, carga(`mando_art/punto-${k}.webp`)]));
+const I = { planeta: carga('total/planet.webp'), convoy: carga('v113_sprites/tanker.webp'), deriva: carga('v114_art/command-damaged.webp'), pad: carga('v169_td/pad.webp'), escudo: carga('v80_assets/shield-bubble.webp'), misil: carga('v80_assets/missile-player.webp'), misilM: carga('v80_assets/missile-enemy.webp') };
 const ROCA = ['massive-1', 'medium-1', 'massive-2', 'fractured', 'massive-3', 'medium-2'].map(n => carga(`v114_rock_art/${n}.webp`)), BUM = [1, 2, 3, 4].map(n => carga(`v114_burst_art/explosion-${n}.webp`));
 const tinte = (img, w, pinta) => { const c = document.createElement('canvas'); img.addEventListener('load', () => { c.width = w; c.height = w * img.height / img.width | 0; pinta(c.getContext('2d'), c); }); return c; };
 const BALA = [carga('v177_fx/ally-plasma.jpg'), carga('v177_fx/threat-orb.jpg')].map(i => tinte(i, 96, (x, c) => x.drawImage(i, 0, 0, c.width, c.height))); // fondo negro: se pintan sumando luz
 const sco = carga('v177_fx/scorch-decal.jpg'), QUEMA = tinte(sco, 256, (x, c) => { x.drawImage(sco, 0, 0, 256, 256); const d = x.getImageData(0, 0, 256, 256); for (let i = 0; i < d.data.length; i += 4) { const l = (d.data[i] + d.data[i + 1] + d.data[i + 2]) / 3; d.data[i + 3] = Math.max(0, Math.min(200, (235 - l) * 2)); } x.putImageData(d, 0, 0); });
 const tizna = (img, w, col) => tinte(img, w, (x, c) => { x.drawImage(img, 0, 0, c.width, c.height); x.globalCompositeOperation = 'multiply'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'destination-in'; x.drawImage(img, 0, 0, c.width, c.height); });
-// a.mal: medio rota · a.resto: lo que queda al caer. Las dos naves con dibujo dañado propio lo usan; las demás se tiznan aquí
-for (const [k, par] of Object.entries(ARTE)) par.forEach((a, b) => { const i = a.img[0], suyo = !b && { crucero: 'command', hospital: 'medical' }[k]; a.mal = suyo ? [carga(`v114_art/${suyo}-damaged.webp`)] : a.img.map(q => tizna(q, 320, k === 'torre' && b ? '#8a3436' : '#c4ae9f')); a.resto = tizna(i, 256, '#453c40'); });
-ARTE.torre[1].img = [tizna(ARTE.torre[1].img[0], 320, '#c8464a')];
+// a.mal: medio rota · a.resto: lo que queda al caer. Lo que tiene dibujo dañado propio lo usa; lo demás se tizna aquí
+for (const [k, par] of Object.entries(ARTE)) par.forEach((a, b) => { const i = a.img[0], suyo = ROTO[k]?.[b]; a.mal = suyo ? [carga(suyo + '.webp')] : a.img.map(q => tizna(q, 320, '#c4ae9f')); a.resto = tizna(i, 256, '#453c40'); });
 
 /* ---------- sonido ---------- */
 let mudo = false, callado = 0; const MUS = Object.fromEntries(Object.entries({ o: 'fleet', t: 'tank', asalto: 'boss', victoria: 'victory', derrota: 'defeat', menu: 'space' }).map(([k, n]) => { const a = new Audio(); a.preload = 'none'; a.src = `${A}music/${n}.mp3`; a.loop = !k.endsWith('a'); a.volume = .32; return [k, a]; }));
@@ -59,7 +63,7 @@ setInterval(() => { if (!hilo.libre()) return; const van = av; av = []; hilo.man
 function tableta(si) { let t = $('#tableta'); if (si && !t) { t = document.createElement('iframe'); t.id = 'tableta'; t.title = 'Tableta de mando'; t.src = 'movil.html?acoplada'; document.body.append(t); } else if (!si) t?.remove(); $('#bTab').setAttribute('aria-pressed', !!si); }
 
 /* ---------- partida ---------- */
-function empieza(dif, conGuia) { guia = conGuia ? creaGuia() : null; guiaT = 0; m = crea({ dif, semilla: Date.now() }); av = []; fx = []; marcas = []; letras = []; restos = []; cita = null; lento = destello = 0; quemas = { o: [], t: [] }; bajas = 0; pausa = false; auto = true; alerta = null; calor.o.fill(0); calor.t.fill(0); $('#menu').hidden = $('#final').hidden = true; $('#alto').hidden = $('#pie').hidden = false; botones(); frente('o'); tableta(!red.moviles); radio('kant', 'Dos frentes, comandante. Tú diriges, ORION carga cuando se lo pidas. Derriba su nave capital.'); if (!guia) av.push({ q: 'kant', txt: 'Derriba su nave capital. Deja el dedo cerca de un enemigo para marcarlo y todos irán a por él.', tono: '' }); }
+function empieza(dif, conGuia) { guia = conGuia ? creaGuia() : null; guiaT = 0; m = crea({ dif, semilla: Date.now(), mapa: conGuia ? 0 : Math.random() * MAPAS.length | 0 }); av = []; fx = []; marcas = []; letras = []; restos = []; cita = null; lento = destello = 0; quemas = { o: [], t: [] }; bajas = 0; pausa = false; auto = true; alerta = null; calor.o.fill(0); calor.t.fill(0); $('#menu').hidden = $('#final').hidden = true; $('#alto').hidden = $('#pie').hidden = false; botones(); frente('o'); tableta(!red.moviles); radio('kant', `${terreno(m).n}. Dos frentes, comandante: tú diriges y ORION carga cuando se lo pidas. Derriba su nave capital.`); if (!guia) av.push({ q: 'kant', txt: 'Derriba su nave capital. Deja el dedo cerca de un enemigo para marcarlo y todos irán a por él.', tono: '' }); }
 const aprendida = v => { try { return v ? localStorage.setItem('mando_guia', '1') : localStorage.getItem('mando_guia'); } catch { return null; } }; // sin almacenamiento, la guía solo se ofrece otra vez
 function menuGuia() { for (const b of $$('#dif button')) b.classList.toggle('va', aprendida() ? b.dataset.d === '1' : !!b.dataset.g); }
 menuGuia();
@@ -92,7 +96,7 @@ const esc = () => C.width / 1900 * cam.z * cam.cerca / .7;
 function foco(f) {
   const h = calor[f]; let i = 0; for (let j = 1; j < 40; j++) if (h[j] > h[i]) i = j;
   if (h[i] > 6) { let x = 0, y = 0, n = 0; for (let j = 0; j < 40; j++) if (Math.abs(j % 8 - i % 8) < 2 && Math.abs((j / 8 | 0) - (i / 8 | 0)) < 2) { x += (j % 8 + .5) * B * h[j]; y += ((j / 8 | 0) + .5) * B * h[j]; n += h[j]; } return { x: x / n, y: y / n, n: h[i] }; }
-  const us = m ? m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v) : [], c = SITIOS[f].casas[0]; if (!us.length) return { x: c[0], y: c[1], n: 0 };
+  const us = m ? m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v) : [], c = (m ? terreno(m) : MAPAS[0])[f].casas[0]; if (!us.length) return { x: c[0], y: c[1], n: 0 };
   return { x: us.reduce((a, u) => a + u.x, 0) / us.length, y: us.reduce((a, u) => a + u.y, 0) / us.length, n: 0 };
 }
 function camara(dt, ya) {
@@ -118,9 +122,12 @@ function sucesos() {
     else if (s.k === 'carga') { if (!s.b || auto) enfoca(s, 2.5); fx.push({ f: 'o', x: s.x, y: s.y, x2: s.x2, y2: s.y2, t: 0, v: .8, estela: true, b: s.b }); if (F === 'o') { suena('boost', .7, 0); suena('charged', .4, 0); } }
     else if (s.k === 'amago') { if (auto) enfoca(s, 3); suena('lock', .6, 0); }
     else if (s.k === 'parte') { if (s.txt) letras.push({ f: s.f, x: s.x, y: s.y - 70, txt: s.txt, c: !s.b ? '#8fe6ff' : s.n ? '#ff8a7a' : '#8dffb0', t: 0 }); if (aqui && s.n) golpe(s.n, 12); }
-    else if (s.k === 'asalto') { suena('bossWarn', .7, 0); musica('asalto'); const c = SITIOS.t.casas[1 - s.b]; cita = { f: 't', x: c[0], y: c[1], t: antes + 3600 }; } // primero se ve caer la nave; luego, la base que hay que aguantar
+    else if (s.k === 'asalto') { suena('bossWarn', .7, 0); musica('asalto'); const c = terreno(m).t.casas[1 - s.b]; cita = { f: 't', x: c[0], y: c[1], t: antes + 3600 }; } // primero se ve caer la nave; luego, la base que hay que aguantar
     else if (s.k === 'bum') { if (s.r < 100) { restos.push({ f: s.f, x: s.x, y: s.y, a: s.a, u: s.u, b: s.b, g: Math.random() - .5, t: 0 }); if (restos.length > 45) restos.shift(); } const gran = s.r > 100; calienta(s, gran ? 60 : 5); if (!s.b) bajas++; for (let i = 0; i < (gran ? 14 : 1); i++) fx.push({ f: s.f, x: s.x + (gran ? Math.random() * 300 - 150 : 0), y: s.y + (gran ? Math.random() * 300 - 150 : 0), r: gran ? 170 : s.r * 2.6, t: -i * .12, v: 1.5 }); if (s.f === 't') quema(s, s.r * 2.4); if (aqui) { suena(s.r > 40 ? 'explodeBig' : 'explode', .4); sacude = Math.max(sacude, gran ? 26 : s.r > 40 ? 7 : 0); } if (gran && aqui) golpe(9, 30); if (gran && !m.fin) enfoca(s, 5); }
     else if (s.k === 'misil') { calienta(s, 20); if (s.txt) letras.push({ f: s.f, x: s.x, y: s.y - 60, txt: s.txt, c: s.b ? (s.txt[0] === '¡' ? '#8dffb0' : '#ff8a7a') : '#ffd76a', t: 0 }); if (aqui) { golpe(s.n, 30); destello = calma ? 0 : s.n > 2 ? 1 : .45; } fx.push({ f: s.f, x: s.x, y: s.y, r: s.r * 1.5, t: 0, v: .9 }, { f: s.f, x: s.x, y: s.y, r: s.r * 1.3, t: 0, v: 1.2, aro: '#ffd76a' }); if (s.f === 't') quema(s, s.r * 1.5); if (aqui) { suena('explodeBig', .9, 0); if (s.n > 2) callado = performance.now() + 1100; } }
+    else if (s.k === 'evento') { suena(s.que === 'tormenta' ? 'emp' : 'radio', .5, 0); if (s.f && auto && antes > fijo) enfoca(s, 3); }
+    else if (s.k === 'botin') { letras.push({ f: s.f, x: s.x, y: s.y - 80, txt: s.txt, c: s.b ? '#ff8a7a' : '#8dffb0', t: 0 }); fx.push({ f: s.f, x: s.x, y: s.y, r: 230, t: 0, v: 1, aro: s.b ? '#ff5a4d' : '#8dffb0' }); if (!s.b) suena('achievement', .5, 0); }
+    else if (s.k === 'galon') { suena('achievement', .5, 0); const u = m.u.find(u => !u.b && u.f + u.e === s.esc && u.k !== 'as'); if (u) letras.push({ f: u.f, x: u.x, y: u.y - 60, txt: `¡${ESCUADRAS[u.f][u.e]} sube!`, c: '#ffd76a', t: 0 }); }
     else if (s.k === 'escudo') { if (Math.random() < .3) fx.push({ f: s.f, x: s.x, y: s.y, r: 210, t: 0, v: 3, aro: '#8dffd8' }); }
     else if (s.k === 'punto') { if (s.b === 0) suena('rescue', .4, 0); if (s.b === 1 && !aqui) { alerta = s.f; $(`#centro [data-f=${s.f}]`).classList.add('alerta'); } fx.push({ f: s.f, x: s.x, y: s.y, r: 230, t: 0, v: 1, aro: s.b ? '#ff5a4d' : '#57d9ff' }); }
     else { fx.push({ f: s.f, x: s.x, y: s.y, r: s.r || 120, t: 0, v: 1, aro: { pem: '#c79bff', suministro: '#8dffb0', escaner: '#8dffd8', obra: '#ffd76a' }[s.k], lleno: true }); if (aqui) suena({ pem: 'emp', suministro: 'power', escaner: 'lock', obra: 'land' }[s.k], .5, 0); }
@@ -135,7 +142,7 @@ const niebla = document.createElement('canvas'); niebla.width = 320; niebla.heig
 function pintaNiebla() {
   n2.globalCompositeOperation = 'source-over'; n2.clearRect(0, 0, 320, 200); n2.fillStyle = F === 'o' ? 'rgba(3,5,16,.6)' : 'rgba(6,6,14,.62)'; n2.fillRect(0, 0, 320, 200); n2.globalCompositeOperation = 'destination-out';
   const luz = (x, y, r) => { x /= 10; y /= 10; r /= 10; const q = n2.createRadialGradient(x, y, r * .6, x, y, r); q.addColorStop(0, '#000'); q.addColorStop(1, '#0000'); n2.fillStyle = q; n2.fillRect(x - r, y - r, r * 2, r * 2); };
-  for (const u of m.u) if (!u.b && u.f === F) luz(u.x, u.y, TIPOS[u.k].vis); for (const o of m.ojos) if (!o.b && o.f === F) luz(o.x, o.y, o.r); for (const q of m.p) if (q.b === 0 && q.f === F) luz(q.x, q.y, vista(q));
+  for (const u of m.u) if (!u.b && u.f === F) luz(u.x, u.y, alcanza(m, u.k)); for (const o of m.ojos) if (!o.b && o.f === F) luz(o.x, o.y, o.r); for (const q of m.p) if (q.b === 0 && q.f === F) luz(q.x, q.y, vista(m, q));
 }
 const lista = i => i.width > 0 && i.complete !== false;
 function sprite(img, x, y, largo, a) { if (!lista(img)) return; const h = img.height >= img.width || a !== null ? largo : largo * img.height / img.width, w = h * img.width / img.height, l = a !== null && img.width > img.height ? largo / w : 1; g.save(); g.translate(x, y); if (a !== null) g.rotate(a); g.drawImage(img, -w * l / 2, -h * l / 2, w * l, h * l); g.restore(); }
@@ -148,15 +155,19 @@ function dibuja(alfa, ya) {
   const s = esc(), sx = calma ? 0 : (Math.random() - .5) * sacude, sy = calma ? 0 : (Math.random() - .5) * sacude, ox = W / 2 - cam.x * s + sx * p, oy = H / 2 - cam.y * s + sy * p;
   g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#050813'; g.fillRect(0, 0, W, H);
   if (F === 'o') { // el cielo se mueve menos que las naves
-    if (lista(I.nebula)) { const k = Math.max(W / I.nebula.width, H / I.nebula.height) * 1.25; g.drawImage(I.nebula, (W - I.nebula.width * k) * (cam.x / ANCHO), (H - I.nebula.height * k) * (cam.y / ALTO), I.nebula.width * k, I.nebula.height * k); g.fillStyle = 'rgba(5,8,19,.35)'; g.fillRect(0, 0, W, H); }
-    if (lista(I.planeta)) { const d = 1100 * s; g.globalAlpha = .75; g.drawImage(I.planeta, W * .62 - cam.x * s * .25, H * .5 - cam.y * s * .25, d, d); g.globalAlpha = 1; }
+    const N = CIELO[m.mapa]; if (lista(N)) { const k = Math.max(W / N.width, H / N.height) * 1.25; g.drawImage(N, (W - N.width * k) * (cam.x / ANCHO), (H - N.height * k) * (cam.y / ALTO), N.width * k, N.height * k); g.fillStyle = 'rgba(5,8,19,.35)'; g.fillRect(0, 0, W, H); }
+    if (terreno(m).planeta && lista(I.planeta)) { const d = 1100 * s; g.globalAlpha = .75; g.drawImage(I.planeta, W * .62 - cam.x * s * .25, H * .5 - cam.y * s * .25, d, d); g.globalAlpha = 1; }
   }
   g.setTransform(s, 0, 0, s, ox, oy);
-  if (F === 't' && lista(I.suelo)) { for (let x = -800; x < ANCHO + 800; x += 800) for (let y = -800; y < ALTO + 800; y += 800) g.drawImage(I.suelo, x, y, 801, 801); g.fillStyle = 'rgba(20,16,40,.42)'; g.fillRect(-900, -900, ANCHO + 1800, ALTO + 1800); if (QUEMA.width === 256) { g.globalAlpha = .75; for (const [x, y, r, a] of quemas.t) sprite(QUEMA, x, y, r * 2, a); g.globalAlpha = 1; } }
+  if (F === 't' && lista(SUELO[m.mapa])) { for (let x = -800; x < ANCHO + 800; x += 800) for (let y = -800; y < ALTO + 800; y += 800) g.drawImage(SUELO[m.mapa], x, y, 801, 801); g.fillStyle = 'rgba(20,16,40,.42)'; g.fillRect(-900, -900, ANCHO + 1800, ALTO + 1800); if (QUEMA.width === 256) { g.globalAlpha = .75; for (const [x, y, r, a] of quemas.t) sprite(QUEMA, x, y, r * 2, a); g.globalAlpha = 1; } }
   g.strokeStyle = 'rgba(141,200,255,.22)'; g.lineWidth = 4; g.strokeRect(0, 0, ANCHO, ALTO);
-  for (const q of m.p) if (q.f === F) { const c = q.b === 0 ? '#57d9ff' : q.b === 1 ? '#ff5a4d' : '#b8c2d4'; g.fillStyle = c + '18'; g.beginPath(); g.arc(q.x, q.y, 190, 0, 7); g.fill(); aro(q.x, q.y, 190, c + '77', 3); g.strokeStyle = q.cap > 0 ? '#57d9ff' : '#ff5a4d'; g.lineWidth = 9; g.beginPath(); g.arc(q.x, q.y, 100, -PI / 2, -PI / 2 + Math.abs(q.cap) * PI * 2); g.stroke(); sprite(I.punto, q.x, q.y, 165, ya / 9000); }
   const sombra = (x, y, r) => { g.fillStyle = 'rgba(0,0,0,.38)'; g.beginPath(); g.ellipse(x + r * .22, y + r * .3, r, r * .85, 0, 0, 7); g.fill(); };
-  SITIOS[F].rocas.forEach(([x, y, r], i) => { if (F === 't') sombra(x, y, r); sprite(ROCA[i % ROCA.length], x, y, r * 2.5, i); });
+  for (const q of m.p) if (q.f === F) { const c = q.b === 0 ? '#57d9ff' : q.b === 1 ? '#ff5a4d' : '#b8c2d4'; g.fillStyle = c + '18'; g.beginPath(); g.arc(q.x, q.y, 190, 0, 7); g.fill(); aro(q.x, q.y, 190, c + '77', 3); g.strokeStyle = q.cap > 0 ? '#57d9ff' : '#ff5a4d'; g.lineWidth = 9; g.beginPath(); g.arc(q.x, q.y, 108, -PI / 2, -PI / 2 + Math.abs(q.cap) * PI * 2); g.stroke(); if (F === 't') sombra(q.x, q.y, 88); sprite(PUNTO[q.rol], q.x, q.y, 200, null); }
+  const E = m.ev; if (E?.f === F) { // lo que se disputa ahora
+    const c = E.cap > 0 ? '#57d9ff' : '#ff5a4d', y = E.y + E.v * PASO * (alfa - 1); g.fillStyle = '#ffd76a14'; g.beginPath(); g.arc(E.x, y, 190, 0, 7); g.fill(); g.setLineDash([22, 16]); g.lineDashOffset = calma ? 0 : -ya / 30; aro(E.x, y, 190, '#ffd76aaa', 4); g.setLineDash([]); g.strokeStyle = c; g.lineWidth = 9; g.beginPath(); g.arc(E.x, y, 108, -PI / 2, -PI / 2 + Math.abs(E.cap) * PI * 2); g.stroke();
+    if (E.k === 'convoy') for (const d of [-62, 62]) { sombra(E.x, y + d, 34); sprite(I.convoy, E.x, y + d, 104, E.v < 0 ? 0 : PI); } else sprite(I.deriva, E.x, y, 215, calma ? .6 : ya / 14000);
+  }
+  terreno(m)[F].rocas.forEach(([x, y, r], i) => { if (F === 't') sombra(x, y, r); sprite(ROCA[i % ROCA.length], x, y, r * 2.5, i); });
   for (const z of restos) if (z.f === F) { const d = ARTE[z.u][z.b] || ARTE[z.u][0], v = F === 'o' ? z.t * 60 : 0; g.globalAlpha = Math.min(.85, (1 - z.t) * 2); sprite(d.resto, z.x + v * Math.cos(z.a), z.y + v * Math.sin(z.a), d[1], d[2] === null ? null : z.a + d[2] + z.g * (F === 'o' ? 1 + z.t * 4 : .6)); g.globalAlpha = 1; }
   const us = m.u.filter(u => u.f === F && (!u.b || u.ve)).sort((a, b) => TIPOS[a.k].v - TIPOS[b.k].v || a.y - b.y), en = u => [u.px + (u.x - u.px) * alfa, u.py + (u.y - u.py) * alfa];
   for (const u of us) {
@@ -168,10 +179,11 @@ function dibuja(alfa, ya) {
     if (v < .35 && !pausa && fx.length < 260 && Math.random() < .09) fx.push({ f: F, x: x + (Math.random() - .5) * T.r, y: y + (Math.random() - .5) * T.r, r: T.r * .8, t: 0, v: .7, humo: true });
     if (u.id === m.marca[1]?.id) { g.setLineDash([26, 15]); g.lineDashOffset = calma ? 0 : -ya / 16; aro(x, y, T.r * 1.25 + 14, '#ff5a4d', 6); g.setLineDash([]); letra('Van a por él', x, y + T.r * 1.25 + 52, 28, '#ff9a90'); }
     if (u.id === m.marca[0]?.id) { g.setLineDash([26, 15]); g.lineDashOffset = calma ? 0 : ya / 16; aro(x, y, T.r * 1.25 + 14, '#ffd76a', 6); g.setLineDash([]); letra('Objetivo', x, y + T.r * 1.25 + 52, 28, '#ffd76a'); }
-    if (blindada(m, u)) { g.globalAlpha = .34 + Math.sin(ya / 400) * .08; sprite(I.escudo, x, y, 430, null); g.globalAlpha = 1; }
+    if (blindada(m, u)) { g.globalAlpha = .15 + Math.sin(ya / 400) * .04; sprite(I.escudo, x, y, 430, null); g.globalAlpha = 1; aro(x, y, 206, '#8dffd8aa', 4); }
     if (u.pem > 0) aro(x, y, T.r * (1.1 + Math.random() * .25), '#c79bff', 4);
   }
-  for (const u of us) { const T = TIPOS[u.k], v = u.vida / T.vida, [x, y] = en(u); if (!T.v || v < 1) { const w = T.r * 1.7, h = T.v ? 6 : 10, yy = y - T.r - (T.v ? 20 : 30); g.fillStyle = '#000a'; g.fillRect(x - w / 2 - 2, yy - 2, w + 4, h + 4); g.fillStyle = u.b ? '#ff5a4d' : v > .35 ? '#57d9ff' : '#ffd76a'; g.fillRect(x - w / 2, yy, w * v, h); } if (u.ord && !u.b) { g.fillStyle = u.ord === 'defender' ? '#8dffb0' : '#ffd76a'; g.beginPath(); g.moveTo(x - 9, y + T.r + 20); g.lineTo(x + 9, y + T.r + 20); g.lineTo(x, y + T.r + 8); g.fill(); } }
+  for (const u of us) { const T = TIPOS[u.k], v = u.vida / T.vida, [x, y] = en(u); if (!T.v || v < 1) { const w = T.r * 1.7, h = T.v ? 6 : 10, yy = y - T.r - (T.v ? 20 : 30); g.fillStyle = '#000a'; g.fillRect(x - w / 2 - 2, yy - 2, w + 4, h + 4); g.fillStyle = u.b ? '#ff5a4d' : v > .35 ? '#57d9ff' : '#ffd76a'; g.fillRect(x - w / 2, yy, w * v, h); } if (u.ord && !u.b) { g.fillStyle = u.ord === 'defender' ? '#8dffb0' : '#ffd76a'; g.beginPath(); g.moveTo(x - 9, y + T.r + 20); g.lineTo(x + 9, y + T.r + 20); g.lineTo(x, y + T.r + 8); g.fill(); }
+    for (let i = 0, n = galones(m, u); i < n; i++) { const a = x + T.r * .85 + 12, b = y - T.r * .5 + i * 9; g.strokeStyle = '#050813'; g.lineWidth = 8; for (let k = 0; k < 2; k++) { g.beginPath(); g.moveTo(a - 9, b + 6); g.lineTo(a, b); g.lineTo(a + 9, b + 6); g.stroke(); g.strokeStyle = '#ffd76a'; g.lineWidth = 4; } } }
   g.globalCompositeOperation = 'lighter';
   for (const b of m.balas) if (b.f === F && !TIPOS[b.k].area) sprite(BALA[b.b], b.x, b.y, b.k === 'crucero' ? 120 : 62, Math.atan2(b.oy - b.y, b.ox - b.x));
   g.globalCompositeOperation = 'source-over';
@@ -180,13 +192,14 @@ function dibuja(alfa, ya) {
     if (e.humo) { g.fillStyle = `rgba(38,36,44,${.5 * (1 - e.t)})`; g.beginPath(); g.arc(e.x, e.y - e.t * 46, e.r * (.35 + e.t * .8), 0, 7); g.fill(); continue; }
     if (e.estela) { const q = g.createLinearGradient(e.x, e.y, e.x2, e.y2); q.addColorStop(0, e.b ? '#ff3a2a00' : '#57d9ff00'); q.addColorStop(1, e.b ? '#ffb09a' : '#dff8ff'); g.globalCompositeOperation = 'lighter'; g.globalAlpha = (1 - e.t) * .8; g.strokeStyle = q; g.lineCap = 'round'; g.lineWidth = 62 * (1 - e.t); const k = Math.min(1, e.t * 2.1); g.beginPath(); g.moveTo(e.x, e.y); g.lineTo(e.x + (e.x2 - e.x) * k, e.y + (e.y2 - e.y) * k); g.stroke(); g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; continue; }
     if (e.aro) { g.globalAlpha = 1 - e.t; if (e.lleno) { g.fillStyle = e.aro + '33'; g.beginPath(); g.arc(e.x, e.y, e.r, 0, 7); g.fill(); } aro(e.x, e.y, e.r * (.35 + .65 * Math.sqrt(e.t)), e.aro, 8 * (1 - e.t) + 2); } else { g.globalAlpha = e.t > .75 ? (1 - e.t) * 4 : 1; sprite(BUM[Math.min(3, e.t * 4 | 0)], e.x, e.y, e.r * (1.3 + e.t * .7), 0); } g.globalAlpha = 1; }
-  pintaNiebla(); g.drawImage(niebla, 0, 0, ANCHO, ALTO);
+  pintaNiebla(); g.drawImage(niebla, 0, 0, ANCHO, ALTO); if (tormenta(m)) { g.fillStyle = `rgba(150,110,255,${calma ? .1 : .08 + .06 * Math.sin(ya / 260) * Math.sin(ya / 90)})`; g.fillRect(0, 0, ANCHO, ALTO); }
   for (const u of m.u) if (u.b && u.f === F && u.carga && !u.carga.va) { // por aquí va a pasar su As
     const c = u.carga; g.strokeStyle = `rgba(255,70,50,${calma ? .3 : .22 + .14 * Math.sin(ya / 70)})`; g.lineCap = 'butt'; g.lineWidth = ancho('caza') * 2; g.beginPath(); g.moveTo(u.x, u.y); g.lineTo(c.x, c.y); g.stroke(); letra('¡Su As carga!', (u.x + c.x) / 2, (u.y + c.y) / 2 - 110, 40, '#ff9a90');
   }
   for (const z of m.misiles) if (z.f === F) { const c = z.b ? '#ff5a4d' : '#ffd76a', k = z.t / 4; g.fillStyle = c + '2b'; g.beginPath(); g.arc(z.x, z.y, z.r, 0, 7); g.fill(); aro(z.x, z.y, z.r, c, 5); aro(z.x, z.y, z.r * k, c, 3); if (k < .3) { const y = z.y - k * 3600, q = g.createLinearGradient(0, y - 900, 0, y); q.addColorStop(0, c + '00'); q.addColorStop(1, '#fff3dc'); g.fillStyle = q; g.beginPath(); g.moveTo(z.x - 6, y - 900); g.lineTo(z.x + 6, y - 900); g.lineTo(z.x + 26, y); g.lineTo(z.x - 26, y); g.fill(); sprite(z.b ? I.misilM : I.misil, z.x, y, 190, z.b ? -PI / 2 : PI / 2); // el dibujo del Coro mira a la izquierda
     } }
   for (const q of m.p) if (q.f === F) letra(ROLES[q.rol].n, q.x, q.y + 132, 30, q.b === 0 ? '#8fe6ff' : q.b === 1 ? '#ff9a90' : '#dfe6f2');
+  if (E?.f === F) letra(`${SUCESOS[E.k].n} · ${Math.ceil(E.t)} s`, E.x, E.y < 500 ? E.y + 225 : E.y - 132, 32, '#ffd76a');
   for (const [f, e, x, y, hx, hy, o] of rumbos(m)) if (f === F) { // la orden, a la vista: de la escuadra a su destino
     const c = COLOR[f + e], a = Math.atan2(hy - y, hx - x), d = Math.hypot(hx - x, hy - y); if (d < 90) continue;
     g.globalAlpha = .85; g.strokeStyle = c; g.lineWidth = 7; g.lineCap = 'butt'; g.setLineDash([34, 22]); g.lineDashOffset = calma ? 0 : -ya / 14; g.beginPath(); g.moveTo(x + Math.cos(a) * 50, y + Math.sin(a) * 50); g.lineTo(hx - Math.cos(a) * 34, hy - Math.sin(a) * 34); g.stroke(); g.setLineDash([]);
@@ -199,7 +212,7 @@ function dibuja(alfa, ya) {
 function marcador() {
   for (const [id, b] of [['#nos', 0], ['#coro', 1]]) for (const d of $$(id + ' div')) { const u = viva(m, b, d.dataset.k); d.firstElementChild.style.transform = `scaleX(${u ? u.vida / TIPOS[u.k].vida : 0})`; d.classList.toggle('blindada', !!u && blindada(m, u)); }
   const A = enAsalto(m, 0) || enAsalto(m, 1), e = $('#asalto'); e.hidden = !A || !!m.fin; if (A) e.textContent = `${m.asalto.b ? 'Último asalto del Coro' : 'Nuestro último asalto'} · ${Math.ceil(m.asalto.fin - m.t)} s`; else if (tema === 'asalto') musica(F);
-  $('#reloj').textContent = pausa ? 'En pausa' : `${m.t / 60 | 0}:${String(m.t % 60 | 0).padStart(2, '0')}`;
+  $('#reloj').textContent = pausa ? 'En pausa' : (tormenta(m) ? `Tormenta ${Math.ceil(m.ev.t)} s · ` : '') + `${m.t / 60 | 0}:${String(m.t % 60 | 0).padStart(2, '0')}`;
 }
 function bucle(ya) {
   requestAnimationFrame(bucle); const real = Math.min(.1, (ya - antes) / 1000 || 0); let dt = real; antes = ya; if (!m) return;

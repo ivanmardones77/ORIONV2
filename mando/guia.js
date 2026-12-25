@@ -3,7 +3,7 @@ import { TIPOS, PODERES, tiene, viva, lanza } from './sim.js';
 const aLaVista = m => m.u.some(u => u.b && u.ve && TIPOS[u.k].v);
 export const PASOS = [ // el primero sin hacer que venga a cuento; foco: lo que se ilumina en la tableta
   { id: 'esquivar', foco: '#esquiva', txt: '¡Misil del Coro! He frenado el tiempo: pulsa ¡Esquivar! antes de que caiga.', si: m => m.misiles.some(z => z.b && m.u.some(u => !u.b && TIPOS[u.k].v && u.f === z.f && Math.hypot(u.x - z.x, u.y - z.y) < z.r)) },
-  { id: 'mandar', foco: '#escuadras', txt: 'Tus tropas pelean solas. Para mandar, toca una escuadra y después un punto del mapa.', si: () => true },
+  { id: 'mandar', foco: '#escuadras', txt: 'Tus tropas pelean solas. Para mandar, arrastra una escuadra hasta el mapa y suelta. También vale tocarla y luego tocar el mapa.', si: () => true },
   { id: 'silo', foco: '.mapa[data-f=o]', txt: 'Manda a Alfa al Silo, en el centro de la órbita. Sin él no hay misil.', si: m => m.t < 120 },
   { id: 'carga', foco: '[data-id=carga]', txt: 'ORION está lista. Pulsa su carga, apunta en la órbita hacia el enemigo y suelta.', si: m => { const o = viva(m, 0, 'as'); return o && (m.espera[0].carga || 0) <= m.t && m.u.some(u => u.b && u.f === 'o' && u.ve && Math.hypot(u.x - o.x, u.y - o.y) < 900); } },
   { id: 'misil', foco: '[data-id=misil]', txt: 'Ya puedes lanzar el misil. Púlsalo y toca donde haya más rojos juntos.', si: m => tiene(m, 0, 'silo') && m.ener[0] >= PODERES.misil.c && aLaVista(m) },

@@ -1,13 +1,14 @@
-import { ANCHO, ALTO, TIPOS, PODERES, FRENTES, ESCUADRAS, SITIOS, COLOR, ROLES, CARGA, MEDALLAS, enCalle, ancho } from './sim.js';
+import { ANCHO, ALTO, TIPOS, PODERES, FRENTES, ESCUADRAS, MAPAS, SUCESOS, COLOR, ROLES, CARGA, MEDALLAS, enCalle, ancho } from './sim.js';
 import { enlace } from './enlace.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], A = '../assets/';
 const acoplada = new URLSearchParams(location.search).has('acoplada'); // dentro de la ventana del PC
 const MAL = '#ff5a4d';
-const DIBUJO = { misil: 'v113_sprites/pickup-missile', pem: 'v113_sprites/pickup-emp', suministro: 'v113_sprites/pickup-repair', escaner: 'v113_sprites/pickup-turbo', torre: 'v169_td/canon',
-  caza: 'v114_art/mara', fragata: 'v114_art/frigate', crucero: 'v114_art/command', hospital: 'v114_art/medical', as: 'v114_art/hero', dron: 'v111_sprites/repair-drone', tanque: 'v107_art/tank', artilleria: 'v113_sprites/morph-1', reparador: 'v113_sprites/repair', mecha: 'v113_sprites/mecha-land' };
-const MALO = { caza: 'v169_td/drone', fragata: 'v169_td/porta', crucero: 'v114_art/carrier', hospital: 'v114_art/medical', as: 'v169_td/ace', dron: 'v113_sprites/drone', tanque: 'v113_sprites/armored', artilleria: 'v113_sprites/boss-missiles', reparador: 'v113_sprites/repair', mecha: 'v113_sprites/skater-1', torre: 'v169_td/canon', capital: 'v169_td/boss-core', base: 'v169_td/mina' };
-for (const k in MALO) { const i = new Image(); i.src = `${A}${MALO[k]}.webp`; MALO[k] = i; }
-let F = null, sel = null, modo = 'atacar', apoyo = null, pestana = 'apoyo', dedo = null, toma = acoplada, pc = acoplada, marcas = [], esquivo = [], lupa = null, paso = '', urge = 0, urgeP = 0, largo = 0; const pos = new Map(), mios = new Set();
+const DIBUJO = { misil: 'v113_sprites/pickup-missile', pem: 'v113_sprites/pickup-emp', suministro: 'v113_sprites/pickup-repair', escaner: 'mando_art/icono-escaner', torre: 'v169_td/canon',
+  caza: 'v114_art/mara', fragata: 'v114_art/frigate', crucero: 'v114_art/command', hospital: 'v114_art/medical', as: 'v114_art/hero', dron: 'mando_art/dron-orion', tanque: 'v107_art/tank', artilleria: 'v113_sprites/morph-1', reparador: 'v113_sprites/repair', mecha: 'mando_art/mecha-orion-2' };
+const MALO = { caza: 'v169_td/drone', fragata: 'v169_td/porta', crucero: 'v114_art/carrier', hospital: 'v114_art/medical', as: 'v169_td/ace', dron: 'v113_sprites/drone', tanque: 'v113_sprites/armored', artilleria: 'v113_sprites/boss-missiles', reparador: 'v113_sprites/repair', mecha: 'mando_art/mecha-coro-2', torre: 'mando_art/torre-coro', capital: 'mando_art/capital-coro', base: 'mando_art/base-coro' };
+const foto = n => { const i = new Image(); i.src = A + n; return i; }; for (const k in MALO) MALO[k] = foto(MALO[k] + '.webp');
+const PUNTO = Object.fromEntries(Object.keys(ROLES).map(k => [k, foto(`mando_art/punto-${k}.webp`)])), CASA = { capital: [foto('mando_art/capital-orion.webp'), MALO.capital], base: [foto('mando_art/base-orion.webp'), MALO.base] };
+let F = null, sel = null, modo = 'atacar', apoyo = null, pestana = 'apoyo', dedo = null, toma = acoplada, pc = acoplada, marcas = [], esquivo = [], lupa = null, paso = '', urge = 0, urgeP = 0, largo = 0, tira = null; const pos = new Map(), mios = new Set();
 
 const vibra = p => { try { navigator.vibrate?.(p); } catch { /* sin vibración */ } };
 const suena = n => { if (acoplada) return; const a = new Audio(`${A}sfx/${n}.mp3`); a.volume = .5; a.play().catch(() => {}); };
@@ -45,9 +46,9 @@ function pinta() {
   peligro();
   pon(document, '#cr', F.cr + ' cr'); pon(document, '#ing', `+${F.ing}/s`); pon(document, '#ener b', 'Energía ' + F.en); $('#ener i').style.transform = `scaleX(${F.en / 100})`; pon(document, '#reloj', F.asa ? `Asalto ${F.asa[1]} s` : `${F.t / 60 | 0}:${String(F.t % 60).padStart(2, '0')}`); $('#reloj').classList.toggle('asalto', !!F.asa);
   for (const f of FRENTES) for (const e of [0, 1]) {
-    const s = f + e, b = boton($('#escuadras'), s, `<span>${ESCUADRAS[f][e]}</span><small></small><small class="o"></small>`), g = gente(s); b.className = 'esc'; b.style.setProperty('--c', COLOR[s]);
+    const s = f + e, b = boton($('#escuadras'), s, `<span>${ESCUADRAS[f][e]}</span> <i></i><small></small><small class="o"></small>`), g = gente(s); b.className = 'esc'; b.style.setProperty('--c', COLOR[s]);
     const o = g.filter(u => u[9] === 'defender').length > g.length / 2 ? 'defiende' : g.filter(u => u[9]).length > g.length / 2 ? 'ataca' : 'libre';
-    pon(b, 'small', g.length ? `${g.length} · ${Math.round(g.reduce((a, u) => a + u[6], 0) / g.length)}%` : 'vacía'); pon(b, '.o', g.length ? o : ''); b.setAttribute('aria-pressed', sel === s); b.onclick = () => { sel = sel === s ? null : s; apoyo = null; pinta(); };
+    pon(b, 'small', g.length ? `${g.length} · ${Math.round(g.reduce((a, u) => a + u[6], 0) / g.length)}%` : 'vacía'); pon(b, '.o', g.length ? o : ''); pon(b, 'i', '▲'.repeat(g.length ? F.gal[s] : 0)); b.setAttribute('aria-label', `${ESCUADRAS[f][e]}, ${g.length} unidades, ${F.gal[s]} galones`); b.setAttribute('aria-pressed', sel === s); b.onclick = () => { sel = sel === s ? null : s; apoyo = null; pinta(); };
   }
   for (const b of $$('#ordenes button')) { const o = b.dataset.o, fija = o === 'atacar' || o === 'defender'; if (fija) b.setAttribute('aria-pressed', !apoyo && !!sel && modo === o); b.disabled = !sel; }
   for (const b of $$('.pestanas button')) b.setAttribute('aria-selected', b.dataset.p === pestana);
@@ -77,7 +78,20 @@ for (const b of $$('#ordenes button')) b.onclick = () => { const o = b.dataset.o
 for (const b of $$('.pestanas button')) b.onclick = () => { pestana = b.dataset.p; apoyo = null; pinta(); };
 
 /* ---------- mapas ---------- */
-const fondo = {}; for (const [f, n] of [['o', 'v158/sky-nebula.jpg'], ['t', 'v158/tex-canyon.webp']]) { fondo[f] = new Image(); fondo[f].src = A + n; }
+const fondo = MAPAS.map(M => ({ o: foto(M.cielo), t: foto(M.suelo) })), tierra = () => MAPAS[F?.map || 0], ataca = (s, z) => { manda({ t: modo, ids: gente(s).map(u => u[0]), ...z }); marcas.push({ ...z, c: COLOR[s], t: 1 }); };
+/* arrastrar una escuadra desde su botón hasta el mapa y soltar: la orden de un solo gesto */
+{
+  const E = $('#escuadras'), R = $('#tira'), fin = () => { const t = tira; tira = dedo = null; R.hidden = true; return t; };
+  E.onpointerdown = e => { const b = e.target.closest('.esc'); if (b && F) tira = { s: b.dataset.id, x: e.clientX, y: e.clientY, va: false }; };
+  E.onpointermove = e => {
+    if (!tira) return; if (!tira.va) { if (Math.hypot(e.clientX - tira.x, e.clientY - tira.y) < 12) return; if (!gente(tira.s).length) { radio('Esa escuadra no tiene unidades', 'no'); return fin(); } tira.va = true; apoyo = null; E.setPointerCapture(e.pointerId); vibra(20); } // capturar aquí evita que al soltar cuente también como toque
+    const d = $$('.mapa').find(d => { const r = d.getBoundingClientRect(); return e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; }), c = d?.querySelector('canvas').getBoundingClientRect(); tira.f = d?.dataset.f;
+    dedo = tira.f === tira.s[0] ? { f: tira.f, x: Math.round((e.clientX - c.left) / c.width * ANCHO), y: Math.round((e.clientY - c.top) / c.height * ALTO) } : null;
+    R.hidden = false; R.textContent = `${ESCUADRAS[tira.s[0]][+tira.s[1]]} ${dedo ? modo === 'defender' ? 'defiende' : 'ataca' : tira.f ? 'no llega ahí' : ''}`; R.style.setProperty('--c', COLOR[tira.s]); R.style.left = Math.max(60, Math.min(innerWidth - 60, e.clientX)) + 'px'; R.style.top = Math.max(4, e.clientY - 64) + 'px';
+  };
+  E.onpointerup = () => { const z = dedo, t = fin(); if (!t?.va || !F) return; if (z) ataca(t.s, z); else if (t.f) radio(`${ESCUADRAS[t.s[0]][+t.s[1]]} lucha ${t.s[0] === 'o' ? 'en órbita' : 'en tierra'}. Suéltala en el otro mapa.`, 'no'); pinta(); };
+  E.onpointercancel = fin;
+}
 for (const d of $$('.mapa')) {
   const c = d.querySelector('canvas'), f = d.dataset.f, donde = e => { const r = c.getBoundingClientRect(); return { f, x: Math.round((e.clientX - r.left) / r.width * ANCHO), y: Math.round((e.clientY - r.top) / r.height * ALTO) }; };
   c.onpointerdown = e => { if (!F) return; c.setPointerCapture(e.pointerId); dedo = donde(e); clearTimeout(largo); if (!apoyo) { const x = e.clientX, y = e.clientY; c.ini = [x, y]; largo = setTimeout(() => abre(f, x, y), 350); } };
@@ -87,7 +101,7 @@ for (const d of $$('.mapa')) {
     const z = dedo; dedo = null; clearTimeout(largo); if (!z || !F || z.x < 0 || z.y < 0 || z.x > ANCHO || z.y > ALTO) return; // soltar fuera del mapa cancela
     if (apoyo === 'carga' && f !== 'o') return radio('ORION vuela en órbita. Apunta en el otro mapa.', 'no');
     if (apoyo) { manda(apoyo === 'carga' ? { t: 'carga', ...z } : apoyo === 'torre' ? { t: 'torre', ...z } : { t: 'poder', k: apoyo, ...z }); marcas.push({ ...z, c: '#ffd76a', t: 1 }); apoyo = null; }
-    else if (sel) { if (sel[0] !== f) return radio(`${ESCUADRAS[sel[0]][+sel[1]]} lucha ${sel[0] === 'o' ? 'en órbita' : 'en tierra'}. Toca el otro mapa.`, 'no'); if (!gente(sel).length) return radio('Esa escuadra no tiene unidades', 'no'); manda({ t: modo, ids: gente(sel).map(u => u[0]), ...z }); marcas.push({ ...z, c: COLOR[sel], t: 1 }); }
+    else if (sel) { if (sel[0] !== f) return radio(`${ESCUADRAS[sel[0]][+sel[1]]} lucha ${sel[0] === 'o' ? 'en órbita' : 'en tierra'}. Toca el otro mapa.`, 'no'); if (!gente(sel).length) return radio('Esa escuadra no tiene unidades', 'no'); ataca(sel, z); }
     else { manda({ t: 'mirar', ...z }); marcas.push({ ...z, c: '#fff', t: 1 }); }
     pinta();
   };
@@ -101,7 +115,7 @@ function pintaLupa() {
   const D = 210, px = devicePixelRatio, g = c.getContext('2d'), k = D / 560, v = presa(), a = v ? [v[4], v[5]] : [lupa.x, lupa.y]; lupa.vx += (a[0] - lupa.vx) * .2; lupa.vy += (a[1] - lupa.vy) * .2; if (c.width !== (D * px | 0)) c.width = c.height = D * px | 0;
   c.style.left = Math.max(6, Math.min(innerWidth - D - 6, lupa.cx - D / 2)) + 'px'; c.style.top = (lupa.cy > D + 50 ? lupa.cy - D - 44 : lupa.cy + 50) + 'px';
   g.setTransform(px, 0, 0, px, 0, 0); g.fillStyle = '#0a1732'; g.fillRect(0, 0, D, D); g.translate(D / 2, D / 2); g.scale(k, k); g.translate(-lupa.vx, -lupa.vy); // el elegido, en el centro
-  for (const [x, y, r] of SITIOS[lupa.f].rocas) { g.fillStyle = 'rgba(150,140,150,.3)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+  for (const [x, y, r] of tierra()[lupa.f].rocas) { g.fillStyle = 'rgba(150,140,150,.3)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
   for (const u of F.u) if (u[3] === lupa.f) {
     const T = TIPOS[u[1]], i = MALO[u[1]], r = Math.max(T.r, 34) * 1.35; if (!u[2]) { g.fillStyle = COLOR[u[3] + u[7]] || '#dff4ff'; g.beginPath(); g.arc(u[4], u[5], T.r * .6, 0, 7); g.fill(); continue; }
     if (i.complete && i.width) { const q = 2 * r / Math.max(i.width, i.height); g.drawImage(i, u[4] - i.width * q / 2, u[5] - i.height * q / 2, i.width * q, i.height * q); } g.strokeStyle = u === v ? '#ffd76a' : MAL; g.lineWidth = u === v ? 12 : 4; g.beginPath(); g.arc(u[4], u[5], r + 10, 0, 7); g.stroke();
@@ -114,25 +128,28 @@ function dibuja() {
   for (const d of $$('.mapa')) {
     const c = d.querySelector('canvas'), f = d.dataset.f, W = c.clientWidth * devicePixelRatio | 0, H = c.clientHeight * devicePixelRatio | 0; if (!W) continue; if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
     const g = c.getContext('2d'), s = W / ANCHO, px = devicePixelRatio; g.setTransform(s, 0, 0, H / ALTO, 0, 0);
-    if (fondo[f].complete) g.drawImage(fondo[f], 0, 0, ANCHO, ALTO); g.fillStyle = 'rgba(6,14,34,.78)'; g.fillRect(0, 0, ANCHO, ALTO);
+    const cielo = fondo[F.map][f]; if (cielo.complete && cielo.width) g.drawImage(cielo, 0, 0, ANCHO, ALTO); g.fillStyle = 'rgba(6,14,34,.78)'; g.fillRect(0, 0, ANCHO, ALTO);
     g.strokeStyle = 'rgba(120,170,230,.13)'; g.lineWidth = px / s; g.beginPath(); for (let i = 400; i < ANCHO; i += 400) { g.moveTo(i, 0); g.lineTo(i, ALTO); } for (let i = 400; i < ALTO; i += 400) { g.moveTo(0, i); g.lineTo(ANCHO, i); } g.stroke();
     const aro = (x, y, r, col, w = 2) => { g.strokeStyle = col; g.lineWidth = w * px / s; g.beginPath(); g.arc(x, y, r, 0, 7); g.stroke(); }, disco = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); };
-    for (const [x, y, r] of SITIOS[f].rocas) disco(x, y, r, 'rgba(150,140,150,.3)');
+    for (const [x, y, r] of tierra()[f].rocas) disco(x, y, r, 'rgba(150,140,150,.3)');
     for (const o of F.ojos) if (o[0] === f) { disco(o[1], o[2], o[3], 'rgba(141,255,216,.08)'); aro(o[1], o[2], o[3], 'rgba(141,255,216,.5)', 1); }
     const letra = (txt, x, y, col) => { g.font = `700 ${11.5 * px / s}px OrionUI`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = 3 * px / s; g.strokeStyle = '#050813'; g.strokeText(txt, x, y); g.fillStyle = col; g.fillText(txt, x, y); };
-    for (const [pf, x, y, b, cap, rol] of F.p) if (pf === f) { const col = b === 0 ? '#57d9ff' : b === 1 ? MAL : '#9aa7bd'; disco(x, y, 190, col + '22'); aro(x, y, 190, col + '88', 1); g.strokeStyle = cap > 0 ? '#57d9ff' : MAL; g.lineWidth = 3 * px / s; g.beginPath(); g.arc(x, y, 130, -1.57, -1.57 + Math.abs(cap) / 100 * 6.283); g.stroke(); disco(x, y, 45, col); letra(ROLES[rol].n, x, y + 190 + 9 * px / s, b === 0 ? '#8fe6ff' : b === 1 ? '#ff9a90' : '#dfe6f2'); }
+    const dib = (i, x, y, l) => { if (i.complete && i.width) g.drawImage(i, x - l / 2, y - l / 2, l, l); };
+    for (const [pf, x, y, b, cap, rol] of F.p) if (pf === f) { const col = b === 0 ? '#57d9ff' : b === 1 ? MAL : '#9aa7bd'; disco(x, y, 190, col + '22'); aro(x, y, 190, col + '88', 1); g.strokeStyle = cap > 0 ? '#57d9ff' : MAL; g.lineWidth = 3 * px / s; g.beginPath(); g.arc(x, y, 130, -1.57, -1.57 + Math.abs(cap) / 100 * 6.283); g.stroke(); dib(PUNTO[rol], x, y, 230); letra(ROLES[rol].n, x, y + 190 + 9 * px / s, b === 0 ? '#8fe6ff' : b === 1 ? '#ff9a90' : '#dfe6f2'); }
     for (const [rf, e, x, y, hx, hy] of F.rum) if (rf === f) { g.strokeStyle = COLOR[f + e]; g.lineWidth = 2 * px / s; g.setLineDash([7 * px / s, 5 * px / s]); g.beginPath(); g.moveTo(x, y); g.lineTo(hx, hy); g.stroke(); g.setLineDash([]); aro(hx, hy, 5 * px / s, COLOR[f + e], 2); }
+    if (F.ev) { const [k, ef, x, y, cap, t] = F.ev; if (ef === f) { disco(x, y, 190, 'rgba(255,215,106,.25)'); aro(x, y, 190, '#ffd76a', 2); g.strokeStyle = cap > 0 ? '#57d9ff' : MAL; g.lineWidth = 4 * px / s; g.beginPath(); g.arc(x, y, 130, -1.57, -1.57 + Math.abs(cap) / 100 * 6.283); g.stroke(); disco(x, y, 50, '#ffd76a'); letra(`${SUCESOS[k].n} ${t} s`, x, y - 210, '#ffd76a'); } else if (!ef) { g.fillStyle = 'rgba(150,110,255,.22)'; g.fillRect(0, 0, ANCHO, ALTO); letra(`Tormenta: sin radares ${t} s`, ANCHO / 2, 130, '#d9c8ff'); } }
     const min = 3.2 * px / s;
     for (const [id, k, b, uf, x, y, v, e, esc] of F.u) {
       if (uf !== f) continue; const p = pos.get(id) || { x, y }; p.x += (x - p.x) * .16; p.y += (y - p.y) * .16; pos.set(id, p);
       const T = TIPOS[k], r = Math.max(min, T.r * (T.v ? 1.15 : .85)); g.fillStyle = b ? MAL : T.v ? COLOR[f + e] : '#dff4ff'; g.beginPath();
-      if (b) { g.moveTo(p.x, p.y - r * 1.25); g.lineTo(p.x + r * 1.25, p.y); g.lineTo(p.x, p.y + r * 1.25); g.lineTo(p.x - r * 1.25, p.y); } else if (T.v) g.arc(p.x, p.y, r, 0, 7); else g.rect(p.x - r, p.y - r, r * 2, r * 2); g.fill();
+      if (CASA[k]) { disco(p.x, p.y, 175, (b ? MAL : '#57d9ff') + '3a'); aro(p.x, p.y, 175, b ? MAL : '#57d9ff', 1.5); dib(CASA[k][b], p.x, p.y, 360); } else if (b) { g.moveTo(p.x, p.y - r * 1.25); g.lineTo(p.x + r * 1.25, p.y); g.lineTo(p.x, p.y + r * 1.25); g.lineTo(p.x - r * 1.25, p.y); } else if (T.v) g.arc(p.x, p.y, r, 0, 7); else g.rect(p.x - r, p.y - r, r * 2, r * 2); if (!CASA[k]) g.fill();
       if (!b && T.v && sel === f + e) aro(p.x, p.y, r + 1.8 * px / s, '#fff', 1.4); if (esc) aro(p.x, p.y, r * 1.7, '#8dffd8', 1.5); if (id === F.mar) { aro(p.x, p.y, r + 5 * px / s, '#ffd76a', 2.5); aro(p.x, p.y, r + 9 * px / s, '#ffd76a', 1); } if (id === F.pre) { aro(p.x, p.y, r + 5 * px / s, MAL, 2.5); aro(p.x, p.y, r + 9 * px / s, MAL, 1); } if (k === 'as' && !b) aro(p.x, p.y, r + 3.5 * px / s, '#fff', 1);
-      if (!T.v && k !== 'torre') { g.fillStyle = '#000a'; g.fillRect(p.x - 170, p.y + r + 34, 340, 34); g.fillStyle = b ? MAL : '#57d9ff'; g.fillRect(p.x - 170, p.y + r + 34, 3.4 * v, 34); }
+      if (!T.v && k !== 'torre') { g.fillStyle = '#000a'; g.fillRect(p.x - 170, p.y + 190, 340, 34); g.fillStyle = b ? MAL : '#57d9ff'; g.fillRect(p.x - 170, p.y + 190, 3.4 * v, 34); }
     }
     for (const [mf, x, y, r, t, b] of F.mis) if (mf === f) { disco(x, y, r, b ? 'rgba(255,60,40,.35)' : 'rgba(255,215,106,.3)'); aro(x, y, r * Math.max(.08, t / 4), b ? '#ff8a7a' : '#ffd76a', 2); }
     if (F.car && f === 'o') { const [x, y, x2, y2] = F.car; g.strokeStyle = 'rgba(255,70,50,.45)'; g.lineWidth = ancho('caza') * 2; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); }
     for (const z of marcas) if (z.f === f) aro(z.x, z.y, 60 + 160 * (1 - z.t), z.c, 2);
+    if (tira?.va && dedo?.f === f) { const us = gente(tira.s), n = us.length; if (n) { g.strokeStyle = COLOR[tira.s]; g.lineWidth = 3 * px / s; g.beginPath(); g.moveTo(us.reduce((a, u) => a + u[4], 0) / n, us.reduce((a, u) => a + u[5], 0) / n); g.lineTo(dedo.x, dedo.y); g.stroke(); } }
     if (dedo?.f === f && apoyo === 'carga') { // hasta dónde llegará
       const h = F.u.find(u => u[1] === 'as' && !u[2]); if (h && f === 'o') { const a = Math.atan2(dedo.y - h[5], dedo.x - h[4]), l = Math.max(300, Math.min(CARGA.largo, Math.hypot(dedo.x - h[4], dedo.y - h[5]))), x = h[4] + Math.cos(a) * l, y = h[5] + Math.sin(a) * l; g.strokeStyle = '#8fe6ff88'; g.lineWidth = 130; g.lineCap = 'round'; g.beginPath(); g.moveTo(h[4], h[5]); g.lineTo(x, y); g.stroke(); g.lineCap = 'butt'; aro(x, y, 70, '#fff', 2); }
     } else if (dedo?.f === f) { const P = PODERES[apoyo], r = P ? P.r : apoyo ? TIPOS.torre.alc : 110; disco(dedo.x, dedo.y, r, 'rgba(255,215,106,.16)'); aro(dedo.x, dedo.y, r, '#ffd76a', 2); g.beginPath(); g.moveTo(dedo.x - 3000, dedo.y); g.lineTo(dedo.x + 3000, dedo.y); g.moveTo(dedo.x, dedo.y - 3000); g.lineTo(dedo.x, dedo.y + 3000); g.lineWidth = px / s; g.stroke(); }

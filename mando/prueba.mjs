@@ -1,9 +1,9 @@
-// Partidas automáticas para equilibrar: node mando/prueba.mjs [dificultad 0-2] [0 mira | 1 manda]
+// Partidas automáticas para equilibrar: node mando/prueba.mjs [dificultad 0-2] [0 mira | 1 manda] [mapa 0-2; si falta, uno distinto cada vez]
 // «mira»: el comandante no hace nada. «manda»: usa misil, PEM, suministros y torres, pelea el silo, carga con ORION, esquiva y lanza el asalto cuando cae el escudo.
-import { crea, paso, orden, TIPOS, blindada, viva } from './sim.js';
+import { crea, paso, orden, TIPOS, blindada, viva, tiene } from './sim.js';
 const T0 = Date.now(), difs = process.argv[2] ? [+process.argv[2]] : [0, 1, 2];
 function juega(dif, semilla, manda) {
-  const m = crea({ dif, semilla });
+  const m = crea({ dif, semilla, mapa: process.argv[4] ? +process.argv[4] : semilla % 3 });
   while (!m.fin && m.t < 1800) {
     paso(m); m.sucesos.length = m.radio.length = 0; if (!manda) continue;
     if (m.misiles.some(z => z.b && z.t < 2.5 && z.t > 2.4)) orden(m, 0, { t: 'esquivar' }); // segundo y medio en reaccionar
@@ -14,7 +14,7 @@ function juega(dif, semilla, manda) {
     for (const f of ['o', 't']) {
       const cerca = (l, z) => l.filter(u => Math.hypot(u.x - z.x, u.y - z.y) < 200).length, gordo = l => l.sort((a, b) => cerca(l, b) - cerca(l, a))[0];
       const mal = m.u.filter(u => u.b && u.f === f && u.ve && !blindada(m, u)), z = gordo(mal), rotos = m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v && u.vida < TIPOS[u.k].vida * .5), y = gordo(rotos);
-      if (z && cerca(mal, z) > 2) for (const k of ['misil', 'pem']) orden(m, 0, { t: 'poder', k, f, x: z.x, y: z.y });
+      if (z && cerca(mal, z) > 2) for (const k of !dif || m.ener[0] >= 100 ? ['pem', 'misil'] : m.ener[0] < 60 || tiene(m, 0, 'silo') ? [] : ['pem']) orden(m, 0, { t: 'poder', k, f, x: z.x, y: z.y });
       if (y && cerca(rotos, y) > 2) orden(m, 0, { t: 'poder', k: 'suministro', f, x: y.x, y: y.y });
       const casa = m.u.find(u => u.b && u.k === (f === 'o' ? 'capital' : 'base')), us = m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v);
       if (casa && !blindada(m, casa) && us.length > 11) orden(m, 0, { t: 'atacar', f, ids: us.map(u => u.id), x: casa.x, y: casa.y });
