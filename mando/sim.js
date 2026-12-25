@@ -1,5 +1,5 @@
 // Simulación de Alto Mando. No dibuja ni sabe de red. Una IA lleva cada ejército; el comandante manda por orden() y su orden pesa más que la IA.
-export const ANCHO = 3200, ALTO = 2000, PASO = 1 / 30, TOPE = 36, VISTA = 430; // VISTA: lo que ve un punto capturado
+export const ANCHO = 3200, ALTO = 2000, PASO = 1 / 30, TOPE = 60, VISTA = 430, CALMA = .6, OLA = 22, REFUERZO = [.6, .25, .45]; // CALMA: cuánto daño hace cada tiro; por debajo de 1 los choques duran más y se juntan más tropas · REFUERZO: unidades de más, de media, en cada oleada del Coro según la dificultad · OLA: cada cuánto manda cada bando una oleada gratis a cada frente. // VISTA: lo que ve un punto capturado
 export const FRENTES = ['o', 't']; // órbita y tierra
 export const ESCUADRAS = { o: ['Alfa', 'Bravo'], t: ['Charlie', 'Delta'] };
 export const COLOR = { o0: '#57d9ff', o1: '#ffd76a', t0: '#8dffb0', t1: '#ff9df0' }; // el mismo en el PC y en el móvil
@@ -13,21 +13,21 @@ export const ROLES = {
 };
 export const FABRICA = { o: 'astillero', t: 'taller' }, REBAJA = .7;
 
-// c coste · t segundos de fábrica · v velocidad · alc alcance · d daño · cad segundos entre disparos · r radio · vis visión · gana: tipo al que hace el doble
+// grupo: cuántas salen por compra; vida y daño son de cada una · c coste · t segundos de fábrica · v velocidad · alc alcance · d daño · cad segundos entre disparos · r radio · vis visión · gana: tipo al que hace el doble
 export const TIPOS = {
-  caza: { n: 'Caza', f: 'o', c: 100, t: 5, vida: 110, v: 170, alc: 190, d: 9, cad: .45, r: 24, vis: 480, gana: 'crucero', p: 'Rápido. Gana al crucero' },
-  fragata: { n: 'Fragata', f: 'o', c: 220, t: 9, vida: 330, v: 95, alc: 260, d: 20, cad: .7, r: 38, vis: 440, gana: 'caza', p: 'Antiaérea. Gana al caza' },
-  crucero: { n: 'Crucero', f: 'o', c: 450, t: 15, vida: 850, v: 55, alc: 380, d: 62, cad: 1.7, r: 62, vis: 460, gana: 'fragata', p: 'Lento y duro. Gana a la fragata' },
+  caza: { n: 'Caza', f: 'o', c: 100, t: 5, grupo: 3, vida: 37, v: 170, alc: 190, d: 3, cad: .45, r: 17, vis: 480, gana: 'crucero', p: 'Rápido. Gana al crucero' },
+  fragata: { n: 'Fragata', f: 'o', c: 220, t: 9, grupo: 2, vida: 165, v: 95, alc: 260, d: 5, cad: .35, r: 29, vis: 440, gana: 'caza', p: 'Antiaérea. Gana al caza' },
+  crucero: { n: 'Crucero', f: 'o', c: 450, t: 15, vida: 850, v: 55, alc: 380, d: 21, cad: .57, r: 62, vis: 460, gana: 'fragata', p: 'Lento y duro. Gana a la fragata' },
   hospital: { n: 'Nave médica', f: 'o', c: 200, t: 9, vida: 260, v: 100, alc: 240, cura: 20, r: 38, vis: 380, p: 'Repara naves cercanas' },
-  as: { n: 'ORION', f: 'o', c: 600, t: 20, vida: 700, v: 190, alc: 240, d: 30, cad: .35, r: 30, vis: 560, unico: true, p: 'Tu heroína' },
-  dron: { n: 'Dron', f: 't', c: 80, t: 4, vida: 90, v: 160, alc: 170, d: 8, cad: .45, r: 22, vis: 500, gana: 'artilleria', p: 'Explora. Gana a la artillería' },
-  tanque: { n: 'Tanque', f: 't', c: 200, t: 8, vida: 380, v: 80, alc: 230, d: 26, cad: .9, r: 32, vis: 400, gana: 'dron', p: 'Aguanta. Gana al dron' },
-  artilleria: { n: 'Artillería', f: 't', c: 320, t: 12, vida: 190, v: 55, alc: 520, d: 60, cad: 2.4, r: 34, vis: 380, gana: 'tanque', area: 80, p: 'Lejos y en área. Gana al tanque' },
+  as: { n: 'ORION', f: 'o', c: 600, t: 20, vida: 700, v: 190, alc: 240, d: 15, cad: .175, r: 30, vis: 560, unico: true, p: 'Tu heroína' },
+  dron: { n: 'Dron', f: 't', c: 80, t: 4, grupo: 3, vida: 30, v: 160, alc: 170, d: 2.7, cad: .45, r: 16, vis: 500, gana: 'artilleria', p: 'Explora. Gana a la artillería' },
+  tanque: { n: 'Tanque', f: 't', c: 200, t: 8, grupo: 3, vida: 127, v: 80, alc: 230, d: 8.7, cad: .9, r: 23, vis: 400, gana: 'dron', p: 'Aguanta. Gana al dron' },
+  artilleria: { n: 'Artillería', f: 't', c: 320, t: 12, grupo: 2, vida: 95, v: 55, alc: 520, d: 30, cad: 2.4, r: 26, vis: 380, gana: 'tanque', area: 80, p: 'Lejos y en área. Gana al tanque' },
   reparador: { n: 'Reparador', f: 't', c: 180, t: 8, vida: 220, v: 90, alc: 200, cura: 18, r: 32, vis: 360, p: 'Repara vehículos cercanos' },
-  mecha: { n: 'Mecha', f: 't', c: 600, t: 20, vida: 1100, v: 95, alc: 250, d: 48, cad: .7, r: 36, vis: 460, unico: true, p: 'ORION a pie. Solo uno' },
-  torre: { n: 'Torre', c: 300, vida: 600, v: 0, alc: 370, d: 34, cad: .8, r: 42, vis: 460, p: 'Junto a tu base o a un punto tuyo' },
-  capital: { n: 'Estación Céfiro', f: 'o', vida: 7500, v: 0, alc: 420, d: 45, cad: .9, r: 130, vis: 620 },
-  base: { n: 'Base', f: 't', vida: 4200, v: 0, alc: 400, d: 40, cad: .9, r: 120, vis: 620 },
+  mecha: { n: 'Mecha', f: 't', c: 600, t: 20, vida: 1100, v: 95, alc: 250, d: 16, cad: .233, r: 36, vis: 460, unico: true, p: 'ORION a pie. Solo uno' },
+  torre: { n: 'Torre', c: 300, vida: 600, v: 0, alc: 370, d: 12, cad: .28, r: 42, vis: 460, p: 'Junto a tu base o a un punto tuyo' },
+  capital: { n: 'Estación Céfiro', f: 'o', vida: 9000, v: 0, alc: 420, d: 15, cad: .3, r: 130, vis: 620 },
+  base: { n: 'Base', f: 't', vida: 5000, v: 0, alc: 400, d: 13, cad: .3, r: 120, vis: 620 },
 };
 export const PODERES = {
   escaner: { n: 'Escáner', c: 20, r: 620, espera: 10, p: 'Ve a través de la niebla 12 s' },
@@ -35,15 +35,15 @@ export const PODERES = {
   pem: { n: 'PEM', c: 40, r: 280, espera: 20, p: 'Apaga al enemigo 7 s. Con el misil encima, combo' },
   misil: { n: 'Misil orbital', c: 60, r: 210, espera: 30, silo: true, p: 'Cae en 4 s y da a todos. Pide tener el silo' },
 };
-export const CARGA = { espera: 22, vuelve: 45, largo: 900, d: 240 }, ASALTO = 75, LARGA = 900, AMAGO = 1.8, GALON = [4, 10, 18], SUCESO = 45; // AMAGO: lo que tarda en salir el As del Coro, para que dé tiempo a responder // ORION: segundos entre cargas y hasta volver si cae · segundos de último asalto · derribos para cada galón · lo que dura un suceso
+export const CARGA = { espera: 22, vuelve: 45, largo: 900, d: 240 }, ASALTO = 75, LARGA = 900, AMAGO = 1.8, GALON = [10, 25, 45], SUCESO = 45; // AMAGO: lo que tarda en salir el As del Coro, para que dé tiempo a responder // ORION: segundos entre cargas y hasta volver si cae · segundos de último asalto · derribos para cada galón · lo que dura un suceso
 export const MAPAS = [ // el silo y el reactor, siempre a la misma distancia de los dos bandos · coro: ajuste de sus ingresos, medido con prueba.mjs para que los tres cuesten parecido
-  { n: 'El corredor', coro: 1, cielo: 'v158/sky-nebula.jpg', planeta: true, suelo: 'v158/tex-canyon.webp',
+  { n: 'El corredor', coro: 1, cielo: 'v158/sky-nebula.jpg', planeta: true, suelo: 'mando_art/suelo-corredor.webp',
     o: { casas: [[360, 1000], [2840, 1000]], puntos: [[1250, 380, 'radar'], [1600, 1000, 'silo'], [1950, 1620, 'astillero']], rocas: [[800, 520, 90], [1180, 940, 80], [900, 1500, 110], [1550, 500, 70], [1500, 1700, 80]] },
     t: { casas: [[380, 1600], [2820, 400]], puntos: [[820, 640, 'taller'], [1600, 1000, 'reactor'], [2380, 1360, 'radar']], rocas: [[900, 1180, 100], [1230, 760, 85], [1300, 1500, 110], [420, 1020, 80], [1480, 300, 80], [1360, 1130, 60]] } },
-  { n: 'El cinturón', coro: 1, cielo: 'v169_td/map-bg.webp', suelo: 'v158/tex-asteroid.webp', // todo en una línea: un solo frente ancho
+  { n: 'El cinturón', coro: 1, cielo: 'v169_td/map-bg.webp', suelo: 'mando_art/suelo-cinturon.webp', // todo en una línea: un solo frente ancho
     o: { casas: [[360, 1000], [2840, 1000]], puntos: [[1600, 360, 'radar'], [1600, 1000, 'silo'], [1600, 1640, 'astillero']], rocas: [[1080, 700, 110], [1120, 1290, 100], [1330, 1000, 70], [760, 400, 80], [780, 1620, 90], [1380, 1420, 60]] },
     t: { casas: [[380, 1000], [2820, 1000]], puntos: [[1600, 360, 'taller'], [1600, 1000, 'reactor'], [1600, 1640, 'radar']], rocas: [[1100, 1000, 120], [1240, 520, 90], [1200, 1480, 90], [820, 330, 80], [800, 1680, 80]] } },
-  { n: 'El casco muerto', coro: .85, cielo: 'v158/sky-orbit.jpg', suelo: 'v158/tex-hull.webp', // cada bando tiene un punto cerca y el otro lejos
+  { n: 'El casco muerto', coro: .85, cielo: 'v158/sky-orbit.jpg', suelo: 'mando_art/suelo-casco.webp', // cada bando tiene un punto cerca y el otro lejos
     o: { casas: [[360, 1000], [2840, 1000]], puntos: [[1000, 1560, 'radar'], [1600, 1000, 'silo'], [2200, 440, 'astillero']], rocas: [[1000, 700, 110], [1330, 1330, 90], [1400, 1720, 70], [720, 340, 70], [1500, 300, 90]] },
     t: { casas: [[380, 400], [2820, 1600]], puntos: [[1050, 1500, 'taller'], [1600, 1000, 'reactor'], [2150, 500, 'radar']], rocas: [[960, 980, 100], [1330, 640, 90], [1420, 1330, 80], [520, 1180, 90], [1150, 260, 80]] } },
 ];
@@ -57,7 +57,8 @@ export const viva = (m, b, k) => m.u.find(u => u.b === b && u.k === k);
 export const puntosDe = (m, b, f) => m.p.filter(p => p.b === b && (!f || p.f === f)).length;
 export const tiene = (m, b, rol, f) => m.p.some(p => p.b === b && p.rol === rol && (!f || p.f === f));
 export const precio = (m, b, k) => Math.round(TIPOS[k].c * (TIPOS[k].f && tiene(m, b, FABRICA[TIPOS[k].f]) ? REBAJA : 1));
-export const ingreso = (m, b) => (7 + 4 * puntosDe(m, b)) * (b ? [1.25, 1.7, 2.1][m.dif] * terreno(m).coro : 1);
+export const ingreso = (m, b) => (5 + 4 * puntosDe(m, b)) * (b ? [1.6, 1.9, 2.3][m.dif] * terreno(m).coro : 1);
+const grupo = k => TIPOS[k].grupo || 1;
 export const tropa = (m, b, f) => m.u.filter(u => u.b === b && u.f === f && TIPOS[u.k].v).length;
 
 const menor = (m, b, f) => { const n = [0, 0]; for (const u of m.u) if (u.b === b && u.f === f && TIPOS[u.k].v) n[u.e]++; return n[1] < n[0] ? 1 : 0; }; // la escuadra con menos gente
@@ -67,16 +68,52 @@ function nace(m, b, k, f, x, y, e = 0) {
   m.u.push(u); return u;
 }
 
+function peloton(m, b, f, k, e, mas = 0) { const [x, y] = terreno(m)[f].casas[b], s = b ? -1 : 1, dy = (azar(m) - .5) * 120; return Array.from({ length: grupo(k) + mas }, (_, i) => nace(m, b, k, f, x + (150 + i * 40) * s, y + dy + (i % 2) * 40, e)); }
+
+/* ---------- el frente vivo ---------- */
+// el punto por el que se pelea: donde más gente hay de los dos bandos; si no hay, el del centro o el que está sin dueño
+export function disputado(m, f, suerte = 0) {
+  let z = null, q = -1; for (const p of m.p) if (p.f === f) { const n = [0, 0]; for (const u of m.u) if (u.f === f && TIPOS[u.k].v && lejos(u, p) < 500) n[u.b]++; const v = Math.min(n[0], n[1]) + (p.b < 0 ? 2 : 0) + (p.rol === 'silo' || p.rol === 'reactor' ? 3 : 0) + suerte * azar(m); if (v > q) { q = v; z = p; } } return z;
+}
+// las dos oleadas van al mismo sitio y a la vez: siempre hay combate y las órdenes deciden quién lo gana
+function oleada(m) {
+  if (m.t < m.ola || enAsalto(m, 0) || enAsalto(m, 1)) return; m.ola = m.t + OLA; const r = REFUERZO[m.dif], mas = (++m.olas * r | 0) - ((m.olas - 1) * r | 0);
+  for (const f of FRENTES) { const z = disputado(m, f, 6); for (const b of [0, 1]) if (viva(m, b, f === 'o' ? 'capital' : 'base') && tropa(m, b, f) < TOPE - 3 && m.cred[b] >= 0) manda(m, peloton(m, b, f, f === 'o' ? 'caza' : m.olas % 2 ? 'dron' : 'tanque', menor(m, b, f), b ? mas : 0), z.x + (b ? 90 : -90), z.y, ''); } // en números rojos no hay oleadas: solo pasa en las pruebas
+}
+// lo que la cámara tiene que enseñar: el mayor choque entre los nuestros y los enemigos a la vista, con los dos dentro. desde: lo que ya enseña, para no ir saltando
+export function choque(m, f, desde) {
+  const a = m.u.filter(u => u.f === f && !u.b), b = m.u.filter(u => u.f === f && u.b && u.ve), med = l => [l.reduce((s, u) => s + u.x, 0) / l.length, l.reduce((s, u) => s + u.y, 0) / l.length]; let r = null, q = 0;
+  for (const v of b) {
+    const mios = a.filter(u => lejos(u, v) < 520 && (TIPOS[u.k].v || u.tiro > m.t - 2)), ellos = mios.length ? b.filter(w => lejos(w, v) < 380) : []; if (!mios.length) continue;
+    const tiran = [...mios, ...ellos].filter(u => u.tiro > m.t - 1.5).length, n = (Math.min(mios.length, ellos.length) * 2 + tiran * 1.5 + 1) * (desde && lejos(v, desde) < 450 ? 1.6 : 1); if (n <= q) continue;
+    const [ax, ay] = med(mios), [bx, by] = med(ellos), x = (ax + bx) / 2, y = (ay + by) / 2; q = n; r = { x, y, n, l: Math.max(...[...mios, ...ellos].map(u => Math.max(Math.abs(u.x - x), Math.abs(u.y - y) * 1.6))) };
+  }
+  return r;
+}
+// línea del frente: de quién es cada trozo de mapa. us: [x, y, bando, peso]. Devuelve los segmentos de la frontera y la parte que es nuestra
+export function linea(us) {
+  const L = 100, W = ANCHO / L, H = ALTO / L, v = [], s = []; let n = 0;
+  for (let j = 0; j <= H; j++) for (let i = 0; i <= W; i++) { let q = 0; for (const [x, y, b, p] of us) q += (b ? -p : p) / ((x - i * L) ** 2 + (y - j * L) ** 2 + 25e3); v.push(q); if (q > 0) n++; }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
+    const k = j * (W + 1) + i, e = [[i, j, v[k]], [i + 1, j, v[k + 1]], [i + 1, j + 1, v[k + W + 2]], [i, j + 1, v[k + W + 1]]], c = [];
+    for (let z = 0; z < 4; z++) { const [ax, ay, a] = e[z], [bx, by, b] = e[(z + 1) % 4]; if (a > 0 !== b > 0) { const t = a / (a - b); c.push([Math.round((ax + (bx - ax) * t) * L), Math.round((ay + (by - ay) * t) * L)]); } }
+    for (let z = 0; z + 1 < c.length; z += 2) s.push([...c[z], ...c[z + 1]]);
+  }
+  return { s, parte: n / v.length };
+}
+export const PESO = { capital: 6, base: 6, torre: 2 }, pesa = (k, x, y, b) => [x, y, b, PESO[k] || .4 / (TIPOS[k].grupo || 1)], pesaPunto = (x, y, b) => [x, y, b, 5]; // el PC y el móvil pesan igual, y solo con lo que se ve
+export const territorio = (f, m) => linea([...terreno(m)[f].casas.map(([x, y], b) => pesa('base', x, y, b)), ...m.p.filter(p => p.f === f && p.b >= 0).map(p => pesaPunto(p.x, p.y, p.b)), ...m.u.filter(u => u.f === f && (!u.b || u.ve) && !(u.k in PESO && u.k !== 'torre')).map(u => pesa(u.k, u.x, u.y, u.b))]);
+
 export function crea({ dif = 1, semilla = 1, mapa = 0 } = {}) {
   const m = { mapa: entre(mapa | 0, 0, MAPAS.length - 1), t: 0, n: 0, s: semilla | 0, dif: entre(dif | 0, 0, 2), id: 1, u: [], balas: [], misiles: [], ojos: [], sucesos: [], radio: [], fin: null,
-    cred: [500, 500], ener: [40, 20], cola: [{ o: [], t: [] }, { o: [], t: [] }], espera: [{}, {}], ia: [{ quiere: {} }, { quiere: {}, poder: 70 }], auto: true, alarma: -99, asalto: null, marca: [null, null], vuelve: 0, ev: null, prox: 95, era: '', vet: { o0: { n: 0, g: 0 }, o1: { n: 0, g: 0 }, t0: { n: 0, g: 0 }, t1: { n: 0, g: 0 } }, hitos: { misil: 0, orion: 0, caida: 0, combo: 0, esquivos: 0, esc: { o0: 0, o1: 0, t0: 0, t1: 0 } } };
+    cred: [500, 500], ener: [40, 20], cola: [{ o: [], t: [] }, { o: [], t: [] }], espera: [{}, {}], ia: [{ quiere: {} }, { quiere: {}, poder: 70 }], auto: true, alarma: -99, asalto: null, marca: [null, null], vuelve: 0, ev: null, prox: 95, ola: 14, olas: 0, era: '', vet: { o0: { n: 0, g: 0 }, o1: { n: 0, g: 0 }, t0: { n: 0, g: 0 }, t1: { n: 0, g: 0 } }, hitos: { misil: 0, orion: 0, caida: 0, combo: 0, esquivos: 0, esc: { o0: 0, o1: 0, t0: 0, t1: 0 } } };
   m.p = FRENTES.flatMap(f => terreno(m)[f].puntos.map(([x, y, rol]) => ({ f, x, y, rol, cap: 0, b: -1 })));
   for (const b of [0, 1]) {
     const s = b ? -1 : 1;
     for (const f of FRENTES) {
       const [x, y] = terreno(m)[f].casas[b]; nace(m, b, f === 'o' ? 'capital' : 'base', f, x, y);
       nace(m, b, 'torre', f, x + 260 * s, y - (f === 'o' ? 170 : 190) * s);
-      (f === 'o' ? ['caza', 'caza', 'fragata', 'fragata', 'caza', 'caza'] : ['dron', 'dron', 'tanque', 'tanque', 'tanque', 'tanque']).forEach((k, i) => nace(m, b, k, f, x + (230 + azar(m) * 120) * s, y + (i * 74 - 90 + azar(m) * 50) * s, i % 2));
+      (f === 'o' ? ['caza', 'caza', 'fragata', 'fragata', 'caza', 'caza'] : ['dron', 'dron', 'tanque', 'tanque', 'tanque', 'tanque']).forEach((k, i) => { const px = 230 + azar(m) * 120, py = i * 74 - 90 + azar(m) * 50; for (let j = 0; j < grupo(k); j++) nace(m, b, k, f, x + (px + j * 46) * s, y + (py + (j % 2) * 34) * s, i % 2); });
     }
   }
   nace(m, 0, 'as', 'o', terreno(m).o.casas[0][0] + 330, terreno(m).o.casas[0][1]); mira(m); return m;
@@ -97,7 +134,7 @@ const lista = us => { const c = {}; for (const u of us) { const n = !u.b ? TIPOS
 
 const plazo = (m, u) => m.t + Math.hypot(u.dx - u.x, u.dy - u.y) / TIPOS[u.k].v * 1.5 + 4; // si el destino cae dentro de una torre o una roca no se llega nunca: se da por buena la marcha
 function manda(m, us, x, y, ord, huye = false) {
-  const c = Math.ceil(Math.sqrt(us.length)), h = 74;
+  const c = Math.ceil(Math.sqrt(us.length)), h = 56;
   us.forEach((u, i) => { u.dx = u.hx = entre(x + (i % c - (c - 1) / 2) * h, 40, ANCHO - 40); u.dy = u.hy = entre(y + ((i / c | 0) - (Math.ceil(us.length / c) - 1) / 2) * h, 40, ALTO - 40); u.ord = ord; u.huye = huye; u.esp = u.marca = 0; u.lim = plazo(m, u); });
 }
 
@@ -152,7 +189,7 @@ export function orden(m, b, o) {
       const q = m.cola[b][T.f];
       if (!viva(m, b, T.f === 'o' ? 'capital' : 'base')) return 'Sin Céfiro no hay más naves';
       if (T.unico && (viva(m, b, o.k) || q.some(i => i.k === o.k))) return 'Solo puede haber uno';
-      if (tropa(m, b, T.f) + q.length >= TOPE) return 'Frente completo';
+      if (tropa(m, b, T.f) + q.reduce((a, i) => a + grupo(i.k), grupo(o.k)) > TOPE) return 'Frente completo';
       if (q.length >= 8) return 'Cola llena';
       const c = precio(m, b, o.k); if (m.cred[b] < c) return 'Faltan créditos';
       m.cred[b] -= c; q.push({ k: o.k, c, q: T.t, e: o.e === 0 || o.e === 1 ? o.e : -1 }); return '';
@@ -209,7 +246,7 @@ function hiere(m, u, d, de) { // de: quién dispara, para el resumen
   if (u.vida > 0) return;
   if (de) { if (de === 'as') m.hitos.orion++; else { m.hitos.esc[de]++; aprende(m, de); } }
   if (!u.b && TIPOS[u.k].v && u.k !== 'as') olvida(m, u);
-  m.sucesos.push({ k: 'bum', f: u.f, x: u.x, y: u.y, r: TIPOS[u.k].r, u: u.k, b: u.b, a: u.a });
+  m.sucesos.push({ k: 'bum', f: u.f, x: u.x, y: u.y, r: TIPOS[u.k].r, u: u.k, b: u.b, a: u.a, de });
   if (u.k === 'as' && !u.b) { m.hitos.caida++; m.vuelve = m.t + CARGA.vuelve; habla(m, 'sora', `ORION ha caído. Tardará ${CARGA.vuelve} segundos en volver.`, 'peligro', 1); }
   if (u.k === 'capital') { // refuerzos y aviso, en el paso siguiente: aquí se está recorriendo m.u y el parte del misil taparía a Kant
     m.cola[u.b].o.length = 0; m.asalto = { b: u.b, fin: m.t + ASALTO, llega: true };
@@ -244,7 +281,7 @@ function embiste(m, u) {
     u.anda = false; if (m.t < c.en) return; c.va = true; m.sucesos.push({ k: 'carga', f: u.f, x: u.x, y: u.y, x2: c.x, y2: c.y, b: u.b });
   }
   const dx = c.x - u.x, dy = c.y - u.y, d = Math.hypot(dx, dy), p = Math.min(d, 1500 * PASO); if (d > 0) { u.x += dx / d * p; u.y += dy / d * p; } u.anda = true;
-  for (const v of m.u) if (v.b !== u.b && v.f === u.f && v.vida > 0 && !c.dados.includes(v.id) && lejos(u, v) < ancho(v.k)) { c.dados.push(v.id); hiere(m, v, CARGA.d); if (v.vida <= 0) c.caen.push(v); }
+  for (const v of m.u) if (v.b !== u.b && v.f === u.f && v.vida > 0 && !c.dados.includes(v.id) && lejos(u, v) < ancho(v.k)) { c.dados.push(v.id); hiere(m, v, CARGA.d / grupo(v.k)); if (v.vida <= 0) c.caen.push(v); }
   if (d > p) return;
   const n = c.caen.length; u.carga = null; u.hx = u.x; u.hy = u.y; m.sucesos.push({ k: 'parte', f: u.f, x: u.x, y: u.y, n, b: u.b, txt: u.b ? (n ? `${n} perdidas` : c.dados.length ? '' : '¡Esquivado!') : n ? n + (n > 1 ? ' derribos' : ' derribo') : '' });
   if (u.b) return habla(m, 'nilo', n ? `Su As nos cuesta ${n}: ${lista(c.caen)}.` : c.dados.length ? `Su As golpea a ${c.dados.length}. Aguantan.` : 'Su As carga al vacío.', n ? 'peligro' : 'bien', n);
@@ -261,7 +298,7 @@ function mueve(m, u, T, por) {
   if ((m.n + u.id) % 9 === 0 || (u.blanco && !por.has(u.blanco))) u.blanco = elige(m, u, T)?.id || 0;
   const ojo = por.get(u.blanco), v = ojo && lejos(u, ojo) < T.alc * (!tormenta(m) && tiene(m, u.b, 'radar', u.f) ? 1.12 : 1) + TIPOS[ojo.k].r ? ojo : null, casa = u.ord === 'defender' && Math.hypot(u.x - u.hx, u.y - u.hy);
   if (v && T.d && u.rec <= 0) {
-    u.rec = T.cad; u.tiro = m.t; m.balas.push({ f: u.f, b: u.b, k: u.k, x: u.x, y: u.y, o: v.id, ox: v.x, oy: v.y, de: u.b || !T.v ? '' : u.k === 'as' ? 'as' : u.f + u.e, d: T.d * (T.gana === v.k ? 2 : 1) * (1 + .12 * galones(m, u)), v: T.area ? 420 : 900 });
+    u.rec = T.cad; u.tiro = m.t; m.balas.push({ f: u.f, b: u.b, k: u.k, x: u.x, y: u.y, o: v.id, ox: v.x, oy: v.y, de: u.b || !T.v ? '' : u.k === 'as' ? 'as' : u.f + u.e, d: T.d * CALMA * (T.gana === v.k ? 2 : 1) * (1 + .12 * galones(m, u)), v: T.area ? 420 : 900 });
     m.sucesos.push({ k: 'tiro', f: u.f, x: u.x, y: u.y, u: u.k, b: u.b });
   }
   let gx = null, gy = 0; // hacia dónde
@@ -283,11 +320,12 @@ function mueve(m, u, T, por) {
 const gira = (u, a, v) => { const d = Math.atan2(Math.sin(a - u.a), Math.cos(a - u.a)); u.a += entre(d, -v * PASO, v * PASO); };
 
 function separa(m) {
-  for (let i = 0; i < m.u.length; i++) {
-    const u = m.u[i], T = TIPOS[u.k]; if (!T.v || u.carga) continue;
-    for (let j = 0; j < m.u.length; j++) {
-      const w = m.u[j], fijo = !TIPOS[w.k].v; if (w.f !== u.f || j === i || (!fijo && j < i)) continue;
-      const min = (T.r + TIPOS[w.k].r) * (fijo ? 1 : .85), dx = u.x - w.x, dy = u.y - w.y, d = Math.hypot(dx, dy) || .01; if (d >= min) continue;
+  for (const f of FRENTES) for (let l = m.u.filter(u => u.f === f), i = 0; i < l.length; i++) {
+    const u = l[i], T = TIPOS[u.k]; if (!T.v || u.carga) continue;
+    for (let j = 0; j < l.length; j++) {
+      const w = l[j], W = TIPOS[w.k], fijo = !W.v; if (j === i || (!fijo && j < i)) continue;
+      const min = (T.r + W.r) * (fijo ? 1 : .85), dx = u.x - w.x, dy = u.y - w.y; if (dx >= min || dx <= -min || dy >= min || dy <= -min) continue; // casi todas caen aquí
+      const d = Math.hypot(dx, dy) || .01; if (d >= min) continue;
       const e = (min - d) * (fijo ? 1 : .25), nx = dx / d, ny = dy / d;
       u.x += (nx - (fijo ? ny * .4 : 0)) * e; u.y += (ny + (fijo ? nx * .4 : 0)) * e; // el empujón lateral evita quedarse clavado de frente
       if (!fijo) { w.x -= nx * e; w.y -= ny * e; }
@@ -302,7 +340,7 @@ function separa(m) {
 function disputa(m, p) {
   const n = [0, 0]; for (const u of m.u) if (u.f === p.f && TIPOS[u.k].v && lejos(u, p) < 190) n[u.b]++;
   if (!n[0] === !n[1]) return false;
-  p.cap = entre(p.cap + (n[0] ? 1 : -1) * PASO * Math.min(3, n[0] + n[1]) / 12, -1, 1); return true;
+  p.cap = entre(p.cap + (n[0] ? 1 : -1) * PASO * Math.min(3, (n[0] + n[1]) / 2) / 12, -1, 1); return true;
 }
 
 /* ---------- sucesos: algo que disputar cada par de minutos ---------- */
@@ -331,15 +369,15 @@ export function paso(m) {
     m.cred[b] += ingreso(m, b) * PASO; m.ener[b] = Math.min(100, m.ener[b] + (tiene(m, b, 'reactor') ? 2.2 : 1.1) * PASO);
     for (const f of FRENTES) {
       const q = m.cola[b][f], c = q[0]; if (!c || (c.q -= PASO * (b && m.cred[1] > 700 ? 1.6 : 1)) > 0) continue; // con la caja llena, el Coro fabrica más deprisa: si no, el dinero se le queda sin gastar
-      q.shift(); const [x, y] = terreno(m)[f].casas[b], s = b ? -1 : 1, u = nace(m, b, c.k, f, x + 150 * s, y + (azar(m) - .5) * 120, c.e < 0 ? menor(m, b, f) : c.e);
-      u.dx = x + (270 + azar(m) * 60) * s; u.dy = y + (azar(m) - .5) * 320; u.lim = plazo(m, u); if (!b) m.sucesos.push({ k: 'listo', u: c.k });
+      q.shift(); const [x, y] = terreno(m)[f].casas[b], s = b ? -1 : 1; manda(m, peloton(m, b, f, c.k, c.e < 0 ? menor(m, b, f) : c.e), x + (270 + azar(m) * 60) * s, y + (azar(m) - .5) * 320, ''); if (!b) m.sucesos.push({ k: 'listo', u: c.k });
     }
   }
+  oleada(m);
   const A = m.asalto;
   if (A?.llega) {
     habla(m, 'kant', A.b ? `Nave capital destruida. El Coro lanza su último asalto y nuestro escudo cae ${ASALTO} segundos. ¡Aguanta o remata!` : `Hemos perdido Céfiro. Quedan ${ASALTO} segundos y todos los refuerzos: su escudo ha caído. ¡A por su base!`, 'peligro');
     A.llega = false; const [x, y] = terreno(m).t.casas[A.b], s = A.b ? -1 : 1; for (const u of m.u) if (u.b === A.b && u.f === 't' && !u.ord && !u.esp) u.dx = null;
-    const ola = ['tanque', 'dron', 'tanque', 'artilleria', 'tanque', 'dron', 'artilleria']; for (let i = 0; i < (A.b ? [6, 10, 14][m.dif] : 10); i++) { const k = i === 7 && !viva(m, A.b, 'mecha') ? 'mecha' : ola[i % 7]; nace(m, A.b, k, 't', x + (170 + (i / 4 | 0) * 80) * s, y + (i % 4 - 1.5) * 80, i % 2); } m.sucesos.push({ k: 'asalto', f: 't', b: A.b });
+    const ola = ['tanque', 'dron', 'tanque', 'artilleria', 'tanque', 'dron', 'artilleria']; for (let i = 0; i < (A.b ? [6, 10, 14][m.dif] : 10); i++) { const k = i === 7 && !viva(m, A.b, 'mecha') ? 'mecha' : ola[i % 7]; for (let j = 0; j < grupo(k); j++) nace(m, A.b, k, 't', x + (170 + (i / 4 | 0) * 80 + j * 45) * s, y + (i % 4 - 1.5) * 80 + (j % 2) * 30, i % 2); } m.sucesos.push({ k: 'asalto', f: 't', b: A.b });
   } else if (A && !A.dicho && m.t >= A.fin) { A.dicho = true; habla(m, 'kant', A.b ? 'Han gastado todo lo que tenían. La flota abre fuego sobre su base.' : 'Se acabó el asalto. Nos disparan desde órbita: remata ya.', A.b ? 'bien' : 'peligro'); }
   if (m.vuelve && m.t >= m.vuelve) { m.vuelve = 0; if (viva(m, 0, 'capital')) { const [x, y] = terreno(m).o.casas[0]; nace(m, 0, 'as', 'o', x + 240, y); m.sucesos.push({ k: 'listo', u: 'as' }); habla(m, 'sora', 'ORION vuelve al combate.', 'bien'); } }
   if (m.n % 6 === 0) for (const b of [0, 1]) if (m.marca[b]) {
@@ -364,7 +402,7 @@ export function paso(m) {
     if (d > p + 6) { b.x += dx / d * p; b.y += dy / d * p; continue; }
     b.fuera = true; m.sucesos.push({ k: 'da', f: b.f, x: b.ox, y: b.oy, b: b.b, area: TIPOS[b.k].area });
     if (o) hiere(m, o, b.d, b.de);
-    if (TIPOS[b.k].area) for (const u of m.u) if (u !== o && u.b !== b.b && u.f === b.f && Math.hypot(u.x - b.ox, u.y - b.oy) < TIPOS[b.k].area) hiere(m, u, b.d * .5, b.de);
+    if (TIPOS[b.k].area) for (const u of m.u) if (u !== o && u.b !== b.b && u.f === b.f && Math.hypot(u.x - b.ox, u.y - b.oy) < TIPOS[b.k].area) hiere(m, u, b.d / grupo(u.k), b.de);
   }
   m.balas = m.balas.filter(b => !b.fuera);
   if (m.n % 30 === 0) for (const b of [0, 1]) { // sin nave capital rival, la flota bombardea su base: quien domina la órbita acaba ganando y no hay tablas
@@ -373,7 +411,7 @@ export function paso(m) {
   }
   for (const z of m.misiles) if ((z.t -= PASO) <= 0) {
     const caen = [[], []]; let dados = 0, combo = 0; const salvo = m.u.filter(u => u.f === z.f && u.b !== z.b && u.esp && lejos(u, z) < z.r * 2).length;
-    for (const u of m.u) { const d = lejos(u, z) - TIPOS[u.k].r * .5; if (u.f !== z.f || d >= z.r || u.vida <= 0) continue; if (u.b !== z.b && !blindada(m, u)) dados++; const c = u.b !== z.b && u.pem > 0; if (c) combo++; hiere(m, u, (c ? 740 : 460) * (1 - .5 * Math.max(0, d) / z.r)); if (u.vida <= 0) caen[u.b].push(u); }
+    for (const u of m.u) { const d = lejos(u, z) - TIPOS[u.k].r * .5; if (u.f !== z.f || d >= z.r || u.vida <= 0) continue; if (u.b !== z.b && !blindada(m, u)) dados++; const c = u.b !== z.b && u.pem > 0; if (c) combo++; hiere(m, u, (c ? 740 : 460) / grupo(u.k) * (1 - .5 * Math.max(0, d) / z.r)); if (u.vida <= 0) caen[u.b].push(u); }
     const n = caen[1 - z.b].length, mias = caen[0].length;
     if (!z.b) { m.hitos.misil = Math.max(m.hitos.misil, n); if (combo && n) m.hitos.combo++; }
     m.sucesos.push({ k: 'misil', f: z.f, x: z.x, y: z.y, r: z.r, b: z.b, n: Math.max(n, mias), txt: z.b ? (mias ? `${mias} perdidas` : salvo ? '¡Esquivado!' : '') : (combo && n ? '¡COMBO! ' : '') + (n ? n + (n > 1 ? ' bajas' : ' baja') : salvo ? '¡Lo esquivan!' : dados ? 'Sin bajas' : 'Al vacío') });
@@ -413,10 +451,10 @@ function ia(m, b) {
       const ve = (x, y) => { manda(m, libres, x, y, ''); }, ult = f === 't' && meta && enAsalto(m, b), intruso = !ult && casa && rival.find(u => u.f === f && lejos(u, casa) < 700);
       if (ult) { ve(meta.x, meta.y); continue; }
       if (intruso) { ve(intruso.x, intruso.y); continue; }
-      if (m.ev?.f === f && e === 1 && libres.length > 1) { ve(m.ev.x, m.ev.y + m.ev.v * 5); continue; } // Bravo y Delta, a por el botín
-      if (libres.length < Math.min(5, 2 + m.t / 180)) continue;
+      if (m.ev?.f === f && e === 1 && libres.length > 3) { ve(m.ev.x, m.ev.y + m.ev.v * 5); continue; } // Bravo y Delta, a por el botín
+      if (libres.length < Math.min(8, 3 + m.t / 90)) continue;
       const gana = p => lejos(p, libres[0]) - (p.rol === 'silo' ? 500 : 0); // el silo vale el rodeo
-      const pts = m.p.filter(p => p.f === f && p.b !== b).sort((x, y) => gana(x) - gana(y)), asalta = meta && !blindada(m, meta) && (!pts.length || libres.length > 5);
+      const pts = m.p.filter(p => p.f === f && p.b !== b).sort((x, y) => gana(x) - gana(y)), asalta = meta && !blindada(m, meta) && (!pts.length || libres.length > 13);
       const z = asalta ? meta : pts[e] || pts[0] || m.p.filter(p => p.f === f)[azar(m) * 3 | 0]; ve(z.x, z.y);
     }
   }
@@ -430,17 +468,17 @@ function comandante(m, s, mios, rival) {
   const vale = u => rival.filter(v => v.f === u.f && TIPOS[v.k].v && lejos(u, v) < 200).length, as = viva(m, 1, 'as');
   if (m.t >= s.poder) {
     const gordo = rival.filter(u => TIPOS[u.k].v).sort((x, y) => vale(y) - vale(x))[0], silo = tiene(m, 1, 'silo');
-    if (gordo && vale(gordo) >= 4) {
+    if (gordo && vale(gordo) >= 9) {
       const combo = m.dif > 0 && silo && azar(m) < .6; if (combo && m.ener[1] < 100) { /* ahorra para el golpe grande */ if (m.t < s.poder + 25) return; }
       if (!orden(m, 1, { t: 'poder', k: silo && azar(m) < .8 ? 'misil' : 'pem', f: gordo.f, x: gordo.x, y: gordo.y, combo: combo && m.ener[1] >= 100 })) s.poder = m.t + [80, 55, 38][m.dif];
     }
   }
   if (as && !as.carga && as.pem <= 0 && m.t > (s.carga || 0)) {
-    let mejor = null, q = 1; for (const v of rival) if (v.f === 'o' && v.ve && TIPOS[v.k].v && lejos(as, v) < 800) { const d = lejos(as, v) || 1, bx = as.x + (v.x - as.x) / d * 850, by = as.y + (v.y - as.y) / d * 850, n = rival.filter(w => w.f === 'o' && TIPOS[w.k].v && Math.abs(enCalle(as.x, as.y, bx, by, w.x, w.y) ?? 999) < ancho(w.k)).length; if (n > q) { q = n; mejor = { x: bx, y: by }; } }
+    let mejor = null, q = 3; for (const v of rival) if (v.f === 'o' && v.ve && TIPOS[v.k].v && lejos(as, v) < 800) { const d = lejos(as, v) || 1, bx = as.x + (v.x - as.x) / d * 850, by = as.y + (v.y - as.y) / d * 850, n = rival.filter(w => w.f === 'o' && TIPOS[w.k].v && Math.abs(enCalle(as.x, as.y, bx, by, w.x, w.y) ?? 999) < ancho(w.k)).length; if (n > q) { q = n; mejor = { x: bx, y: by }; } }
     if (mejor && !orden(m, 1, { t: 'carga', f: 'o', ...mejor })) s.carga = m.t + [50, 34, 24][m.dif];
   }
   if (!m.marca[1] && m.t > (s.marca ?? 75) && !enAsalto(m, 1)) {
-    const presa = rival.filter(u => u.ve && ['as', 'crucero', 'mecha', 'artilleria'].includes(u.k) && mios.filter(w => w.f === u.f && TIPOS[w.k].v).length > 3).sort((x, y) => TIPOS[y.k].c - TIPOS[x.k].c)[0];
+    const presa = rival.filter(u => u.ve && ['as', 'crucero', 'mecha', 'artilleria'].includes(u.k) && mios.filter(w => w.f === u.f && TIPOS[w.k].v).length > 8).sort((x, y) => TIPOS[y.k].c - TIPOS[x.k].c)[0];
     if (presa && !orden(m, 1, { t: 'marcar', id: presa.id })) s.marca = m.t + [110, 70, 45][m.dif];
   }
 }

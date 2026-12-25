@@ -1,4 +1,4 @@
-import { ANCHO, ALTO, TIPOS, PODERES, FRENTES, ESCUADRAS, MAPAS, SUCESOS, COLOR, ROLES, CARGA, MEDALLAS, enCalle, ancho } from './sim.js';
+import { ANCHO, ALTO, TIPOS, PODERES, FRENTES, ESCUADRAS, MAPAS, SUCESOS, COLOR, ROLES, CARGA, MEDALLAS, enCalle, ancho, linea, pesa, pesaPunto, PESO } from './sim.js';
 import { enlace } from './enlace.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)], A = '../assets/';
 const acoplada = new URLSearchParams(location.search).has('acoplada'); // dentro de la ventana del PC
@@ -8,7 +8,7 @@ const DIBUJO = { misil: 'v113_sprites/pickup-missile', pem: 'v113_sprites/pickup
 const MALO = { caza: 'v169_td/drone', fragata: 'v169_td/porta', crucero: 'v114_art/carrier', hospital: 'v114_art/medical', as: 'v169_td/ace', dron: 'v113_sprites/drone', tanque: 'v113_sprites/armored', artilleria: 'v113_sprites/boss-missiles', reparador: 'v113_sprites/repair', mecha: 'mando_art/mecha-coro-2', torre: 'mando_art/torre-coro', capital: 'mando_art/capital-coro', base: 'mando_art/base-coro' };
 const foto = n => { const i = new Image(); i.src = A + n; return i; }; for (const k in MALO) MALO[k] = foto(MALO[k] + '.webp');
 const PUNTO = Object.fromEntries(Object.keys(ROLES).map(k => [k, foto(`mando_art/punto-${k}.webp`)])), CASA = { capital: [foto('mando_art/capital-orion.webp'), MALO.capital], base: [foto('mando_art/base-orion.webp'), MALO.base] };
-let F = null, sel = null, modo = 'atacar', apoyo = null, pestana = 'apoyo', dedo = null, toma = acoplada, pc = acoplada, marcas = [], esquivo = [], lupa = null, paso = '', urge = 0, urgeP = 0, largo = 0, tira = null; const pos = new Map(), mios = new Set();
+let F = null, sel = null, modo = 'atacar', apoyo = null, pestana = 'apoyo', dedo = null, toma = acoplada, pc = acoplada, marcas = [], esquivo = [], lupa = null, paso = '', urge = 0, urgeP = 0, largo = 0, tira = null; const linde = {}, pos = new Map(), mios = new Set();
 
 const vibra = p => { try { navigator.vibrate?.(p); } catch { /* sin vibración */ } };
 const suena = n => { if (acoplada) return; const a = new Audio(`${A}sfx/${n}.mp3`); a.volume = .5; a.play().catch(() => {}); };
@@ -18,7 +18,11 @@ const red = enlace('movil', recibe, r => { if (r.corte) pc = false; else if ('pc
 function recibe(m) {
   if (m.menu) { F = null; return espera(); }
   pc = true; for (const a of m.av || []) if (a.n) { if (mios.delete(a.n)) { radio(a.txt, 'no'); vibra(60); suena('beep'); } } else if (a.tono === 'orden') { if (Date.now() > urge) radio(`${a.q}: ${a.txt}`); } else { if (a.tono === 'peligro' || Date.now() > urgeP) radio(a.txt, a.tono, a.q); urge = Date.now() + 2500; if (a.tono === 'peligro') urgeP = Date.now() + 3500; if (a.golpe) { vibra(Array.from({ length: Math.min(6, a.golpe) * 2 - 1 }, (_, i) => i % 2 ? 50 : 90)); suena(a.tono === 'peligro' ? 'hit' : 'achievement'); } else if (a.tono === 'peligro') { vibra([120, 60, 120]); suena('klaxon'); } }
-  F = m; const vivos = new Set(m.u.map(u => u[0])); for (const k of pos.keys()) if (!vivos.has(k)) pos.delete(k);
+  F = m; if (!m.fin) for (const f of FRENTES) { // la misma línea del frente que pinta el PC, sacada solo de lo que esta tableta ve
+    linde[f] = linea([...MAPAS[m.map][f].casas.map(([x, y], b) => pesa('base', x, y, b)), ...m.p.filter(p => p[0] === f && p[3] >= 0).map(p => pesaPunto(p[1], p[2], p[3])), ...m.u.filter(u => u[3] === f && !(u[1] in PESO && u[1] !== 'torre')).map(u => pesa(u[1], u[4], u[5], u[2]))]);
+    const n = Math.round(linde[f].parte * 100); pon($(`.mapa[data-f=${f}]`), 'span', `${f === 'o' ? 'Órbita' : 'Tierra'} · ${n}% nuestro`);
+  }
+  const vivos = new Set(m.u.map(u => u[0])); for (const k of pos.keys()) if (!vivos.has(k)) pos.delete(k);
   espera(); pinta();
 }
 function espera() {
@@ -46,7 +50,7 @@ function pinta() {
   peligro();
   pon(document, '#cr', F.cr + ' cr'); pon(document, '#ing', `+${F.ing}/s`); pon(document, '#ener b', 'Energía ' + F.en); $('#ener i').style.transform = `scaleX(${F.en / 100})`; pon(document, '#reloj', F.asa ? `Asalto ${F.asa[1]} s` : `${F.t / 60 | 0}:${String(F.t % 60).padStart(2, '0')}`); $('#reloj').classList.toggle('asalto', !!F.asa);
   for (const f of FRENTES) for (const e of [0, 1]) {
-    const s = f + e, b = boton($('#escuadras'), s, `<span>${ESCUADRAS[f][e]}</span> <i></i><small></small><small class="o"></small>`), g = gente(s); b.className = 'esc'; b.style.setProperty('--c', COLOR[s]);
+    const s = f + e, b = boton($('#escuadras'), s, `<u style="--m:url(${A}mando_art/emblema-${ESCUADRAS[f][e].toLowerCase()}.webp)"></u><span>${ESCUADRAS[f][e]}</span> <i></i><small></small><small class="o"></small>`), g = gente(s); b.className = 'esc'; b.style.setProperty('--c', COLOR[s]);
     const o = g.filter(u => u[9] === 'defender').length > g.length / 2 ? 'defiende' : g.filter(u => u[9]).length > g.length / 2 ? 'ataca' : 'libre';
     pon(b, 'small', g.length ? `${g.length} · ${Math.round(g.reduce((a, u) => a + u[6], 0) / g.length)}%` : 'vacía'); pon(b, '.o', g.length ? o : ''); pon(b, 'i', '▲'.repeat(g.length ? F.gal[s] : 0)); b.setAttribute('aria-label', `${ESCUADRAS[f][e]}, ${g.length} unidades, ${F.gal[s]} galones`); b.setAttribute('aria-pressed', sel === s); b.onclick = () => { sel = sel === s ? null : s; apoyo = null; pinta(); };
   }
@@ -64,7 +68,7 @@ function pinta() {
     b.onclick = () => { apoyo = apoyo === k ? null : k; if (apoyo) radio(`${P.n}: ${P.p}. Mantén el dedo en el mapa para apuntar y suelta.`); pinta(); };
   } else {
     for (const [k, T] of Object.entries(TIPOS)) if (T.f && T.v && k !== 'as') {
-      const b = boton(c, k, `<img alt="" src="${A}${DIBUJO[k]}.webp"><span>${T.n}</span><small></small><em></em><u></u>`), q = F.cola[T.f], n = q.filter(i => i[0] === k).length; b.title = T.p; pon(b, 'small', F.pr[k] + ' cr'); b.classList.toggle('rebaja', F.pr[k] < T.c); pon(b, 'em', n ? '×' + n : ''); b.querySelector('u').style.transform = `scaleX(${q[0]?.[0] === k ? q[0][1] / 100 : 0})`; b.disabled = F.cr < F.pr[k];
+      const b = boton(c, k, `<img alt="" src="${A}${DIBUJO[k]}.webp"><span>${T.n}</span><small></small><em></em><u></u>`), q = F.cola[T.f], n = q.filter(i => i[0] === k).length; b.title = T.p; pon(b, 'small', `${F.pr[k]} cr${T.grupo ? ` · ${T.grupo} ud.` : ''}`); b.classList.toggle('rebaja', F.pr[k] < T.c); pon(b, 'em', n ? '×' + n : ''); b.querySelector('u').style.transform = `scaleX(${q[0]?.[0] === k ? q[0][1] / 100 : 0})`; b.disabled = F.cr < F.pr[k];
       b.onclick = () => { manda({ t: 'producir', k, e: sel?.[0] === T.f ? +sel[1] : -1 }); radio(`${T.n}: ${T.p}.`); };
     }
     const b = boton(c, 'auto', '<span>Fábrica automática</span><small></small>'); b.style.cssText = 'grid-column:1/-1;min-height:40px'; b.setAttribute('aria-pressed', F.auto); pon(b, 'small', F.auto ? 'La IA gasta los créditos por ti. Apágala para ahorrar' : 'Apagada: solo se fabrica lo que pidas'); b.onclick = () => manda({ t: 'auto', si: !F.auto });
@@ -138,7 +142,8 @@ function dibuja() {
     for (const [pf, x, y, b, cap, rol] of F.p) if (pf === f) { const col = b === 0 ? '#57d9ff' : b === 1 ? MAL : '#9aa7bd'; disco(x, y, 190, col + '22'); aro(x, y, 190, col + '88', 1); g.strokeStyle = cap > 0 ? '#57d9ff' : MAL; g.lineWidth = 3 * px / s; g.beginPath(); g.arc(x, y, 130, -1.57, -1.57 + Math.abs(cap) / 100 * 6.283); g.stroke(); dib(PUNTO[rol], x, y, 230); letra(ROLES[rol].n, x, y + 190 + 9 * px / s, b === 0 ? '#8fe6ff' : b === 1 ? '#ff9a90' : '#dfe6f2'); }
     for (const [rf, e, x, y, hx, hy] of F.rum) if (rf === f) { g.strokeStyle = COLOR[f + e]; g.lineWidth = 2 * px / s; g.setLineDash([7 * px / s, 5 * px / s]); g.beginPath(); g.moveTo(x, y); g.lineTo(hx, hy); g.stroke(); g.setLineDash([]); aro(hx, hy, 5 * px / s, COLOR[f + e], 2); }
     if (F.ev) { const [k, ef, x, y, cap, t] = F.ev; if (ef === f) { disco(x, y, 190, 'rgba(255,215,106,.25)'); aro(x, y, 190, '#ffd76a', 2); g.strokeStyle = cap > 0 ? '#57d9ff' : MAL; g.lineWidth = 4 * px / s; g.beginPath(); g.arc(x, y, 130, -1.57, -1.57 + Math.abs(cap) / 100 * 6.283); g.stroke(); disco(x, y, 50, '#ffd76a'); letra(`${SUCESOS[k].n} ${t} s`, x, y - 210, '#ffd76a'); } else if (!ef) { g.fillStyle = 'rgba(150,110,255,.22)'; g.fillRect(0, 0, ANCHO, ALTO); letra(`Tormenta: sin radares ${t} s`, ANCHO / 2, 130, '#d9c8ff'); } }
-    const min = 3.2 * px / s;
+    if (linde[f]) { g.beginPath(); for (const [x, y, x2, y2] of linde[f].s) { g.moveTo(x, y); g.lineTo(x2, y2); } g.lineCap = 'round'; g.strokeStyle = 'rgba(255,90,60,.28)'; g.lineWidth = 7 * px / s; g.stroke(); g.strokeStyle = '#ffe2aa'; g.lineWidth = 1.6 * px / s; g.stroke(); g.lineCap = 'butt'; }
+    const min = 2.6 * px / s;
     for (const [id, k, b, uf, x, y, v, e, esc] of F.u) {
       if (uf !== f) continue; const p = pos.get(id) || { x, y }; p.x += (x - p.x) * .16; p.y += (y - p.y) * .16; pos.set(id, p);
       const T = TIPOS[k], r = Math.max(min, T.r * (T.v ? 1.15 : .85)); g.fillStyle = b ? MAL : T.v ? COLOR[f + e] : '#dff4ff'; g.beginPath();

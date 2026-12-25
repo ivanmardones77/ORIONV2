@@ -9,15 +9,15 @@ function juega(dif, semilla, manda) {
     if (m.misiles.some(z => z.b && z.t < 2.5 && z.t > 2.4)) orden(m, 0, { t: 'esquivar' }); // segundo y medio en reaccionar
     if (m.u.some(u => u.b && u.carga && !u.carga.va && u.carga.en - m.t < 1 && u.carga.en - m.t > .95)) orden(m, 0, { t: 'esquivar' });
     if (m.n % 90) continue;
-    const silo = m.p.find(p => p.rol === 'silo'), alfa = m.u.filter(u => !u.b && u.f === 'o' && !u.e && TIPOS[u.k].v && !u.ord); if (silo.b && alfa.length > 2) orden(m, 0, { t: 'atacar', f: 'o', ids: alfa.map(u => u.id), x: silo.x, y: silo.y });
+    const silo = m.p.find(p => p.rol === 'silo'), alfa = m.u.filter(u => !u.b && u.f === 'o' && !u.e && TIPOS[u.k].v && !u.ord); if (silo.b && alfa.length > 5) orden(m, 0, { t: 'atacar', f: 'o', ids: alfa.map(u => u.id), x: silo.x, y: silo.y });
     const ori = viva(m, 0, 'as'), presa = ori && m.u.filter(u => u.b && u.f === 'o' && u.ve && Math.hypot(u.x - ori.x, u.y - ori.y) < 600)[0]; if (presa && ori.vida > 250) orden(m, 0, { t: 'carga', f: 'o', x: presa.x, y: presa.y });
     for (const f of ['o', 't']) {
       const cerca = (l, z) => l.filter(u => Math.hypot(u.x - z.x, u.y - z.y) < 200).length, gordo = l => l.sort((a, b) => cerca(l, b) - cerca(l, a))[0];
       const mal = m.u.filter(u => u.b && u.f === f && u.ve && !blindada(m, u)), z = gordo(mal), rotos = m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v && u.vida < TIPOS[u.k].vida * .5), y = gordo(rotos);
-      if (z && cerca(mal, z) > 2) for (const k of !dif || m.ener[0] >= 100 ? ['pem', 'misil'] : m.ener[0] < 60 || tiene(m, 0, 'silo') ? [] : ['pem']) orden(m, 0, { t: 'poder', k, f, x: z.x, y: z.y });
-      if (y && cerca(rotos, y) > 2) orden(m, 0, { t: 'poder', k: 'suministro', f, x: y.x, y: y.y });
+      if (z && cerca(mal, z) > 6) for (const k of !dif || m.ener[0] >= 100 ? ['pem', 'misil'] : m.ener[0] < 60 || tiene(m, 0, 'silo') ? [] : ['pem']) orden(m, 0, { t: 'poder', k, f, x: z.x, y: z.y });
+      if (y && cerca(rotos, y) > 5) orden(m, 0, { t: 'poder', k: 'suministro', f, x: y.x, y: y.y });
       const casa = m.u.find(u => u.b && u.k === (f === 'o' ? 'capital' : 'base')), us = m.u.filter(u => !u.b && u.f === f && TIPOS[u.k].v);
-      if (casa && !blindada(m, casa) && us.length > 11) orden(m, 0, { t: 'atacar', f, ids: us.map(u => u.id), x: casa.x, y: casa.y });
+      if (casa && !blindada(m, casa) && us.length > 26) orden(m, 0, { t: 'atacar', f, ids: us.map(u => u.id), x: casa.x, y: casa.y });
       const p = m.p.find(p => p.f === f && !p.b && !m.u.some(u => u.k === 'torre' && u.f === f && Math.hypot(u.x - p.x, u.y - p.y) < 300)); if (p && m.cred[0] > 450) orden(m, 0, { t: 'torre', f, x: p.x - 120, y: p.y + 100 });
     }
   }
