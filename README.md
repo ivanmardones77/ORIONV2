@@ -2,7 +2,8 @@
 
 Juego HTML único (vuelo arcade, historia, sigilo a pie, mecha horizontal) de Iván Mardones.
 
-- `index.html`: el juego (V2, assets externos).
+- `index.html`: la portada con los tres juegos (ORION 1, Ecos y Alto Mando) y el primero de ellos.
+- Ecos vive en el repositorio ORION-ECOS. Desde la portada se abre con `#historia` o `#fase-N`, y sus ajustes se cambian aquí porque comparte dominio.
 - `assets/`: arte, sprites, VFX, UI, sonidos y banda sonora (Magnific).
 
 Publicado con GitHub Pages desde la rama `main`.

@@ -22751,22 +22751,38 @@ const V119_SEL=[
 function v119CloseMenus(){for(const id of ['v119Pilot','v119Result']){const e=document.getElementById(id);if(e)e.hidden=true;}}
 function v119Next(){const r=v91EnsureSave();return V119_MISSIONS.find(m=>m.open(r)&&!m.done(r));}
 let v119Page='home';
+/* la portada enseña los tres juegos; cada uno abre su propia página con sus botones */
+const V184_JUEGOS=[
+ {p:'orion',n:'ORION 1',t:'Cosmic Saga',d:'Pilota el caza que se transforma en mecha: vuelo, infiltración y duelos contra el Coro.',img:'assets/v71_assets/keyart.webp',x:'44%'},
+ {p:'ecos',n:'ORION 2',t:'Ecos',d:'A pie y con el sable. Alguien pide auxilio con tu voz y tu firma.',img:'assets/portada/ecos.webp',x:'42%'},
+ {p:'mando',n:'ORION 3',t:'Alto Mando',d:'Dirige dos ejércitos en órbita y en tierra, con tu móvil como mando.',img:'assets/mando_art/menu.webp',x:'62%'}];
+const V184_PADRE={sel:'orion',ecosel:'ecos',ecosaj:'ecos'};
+/* Ecos vive en el mismo dominio y guarda en este mismo navegador: aquí se lee su progreso y se cambian sus ajustes. Fases en el orden de su sala/niveles.js */
+const V184_FASES=[['muelle','El muelle'],['forja','Los talleres'],['sueno','Los dormitorios'],['archivo','El archivo'],['brasa','Neo Alba'],['azotea','Azoteas'],['cuna','La Cuna'],['sinfin','El horizonte']];
+function v184Lee(k,d){try{return localStorage.getItem(k)??d;}catch(_){return d;}}
+function v184Hechas(){try{const h=JSON.parse(v184Lee('orion_ecos','[]'));return V184_FASES.slice(0,7).map(f=>Array.isArray(h)&&h.includes(f[0]));}catch(_){return V184_FASES.slice(0,7).map(()=>false);}}
+function v184Boton(a,t,s,c){return'<button type="button" '+a+(c?' class="'+c+'"':'')+'><strong>'+t+'</strong><small>'+s+'</small></button>';}
+function v184Opciones(k,def,l){const v=v184Lee(k,def);return'<div class="v184Op">'+l.map(o=>'<button type="button" data-k2="'+k+'" data-v="'+o[0]+'" aria-pressed="'+(o[0]===v)+'">'+o[1]+'</button>').join('')+'</div>';}
 function v119RenderMenu(){const host=document.getElementById('v119Menu');if(!host)return;
  const r=v91EnsureSave(),p=r.pilot,n=v119Next(),vis=V119_MISSIONS.filter(m=>m.key!=='mission08'||window.ORION_M08_ENABLED!==false),done=vis.filter(m=>m.done(r)).length,tot=vis.length;
- const back='<button type="button" class="back" data-p="home">← Volver</button>';
+ const J=V184_JUEGOS.find(j=>j.p===(V184_PADRE[v119Page]||v119Page)),hechas=v184Hechas(),sig=hechas.indexOf(false),nE=hechas.filter(Boolean).length;
+ const back='<button type="button" class="back" data-p="'+(V184_PADRE[v119Page]||'home')+'">← Volver</button>';
+ const logo=J&&back+(J.p==='orion'?'<div class="v119Logo"><span>'+J.n+' · '+J.t+'</span><h1>ORION</h1><p>':'<div class="v119Logo txt"><span>'+J.n+'</span><h2>'+J.t+'</h2><p>')+J.d+'</p></div>';
  let body='';
- if(v119Page==='home')body='<div class="v119Logo"><span>Cosmic Saga</span><h1>ORION</h1></div>'
-  +'<nav><button type="button" class="go" data-a="story"><strong>'+(done||r.mission.choice?'Continuar historia':'Empezar historia')+'</strong><small>'+(n?'Misión '+n.n+' · '+n.title:'Las '+tot+' misiones completadas')+'</small></button>'
-  +'<button type="button" data-p="sel"><strong>Misiones</strong><small>'+done+' de '+tot+' completadas · práctica libre</small></button>'
-  +'<button type="button" data-p="arc"><strong>Arcade</strong><small>Supervivencia y retos</small></button>'
-  +'<button type="button" data-a="pilot"'+(p.points?' class="note"':'')+'><strong>Piloto · Nivel '+p.level+'</strong><small>'+(p.points?p.points+(p.points===1?' punto':' puntos')+' de talento por asignar':'Talentos y vínculos')+'</small></button></nav>'
-  +'<footer><button type="button" data-o="v71OpenHangar">Hangar</button><button type="button" data-o="v71OpenSettings">Ajustes</button><button type="button" data-o="v71OpenHelp">Controles</button><button type="button" data-o="v73CineGallery">Cinemáticas</button><span>'+v71Save.salvage+' salvage · V167</span></footer>';
- else if(v119Page==='sel')body=back+'<h2>Misiones</h2><p class="lead">Practica cualquiera sin mover la campaña. La historia avanza desde la base Céfiro.</p><div class="v119Grid">'
+ if(v119Page==='home')body='<div class="v119Logo v184Cab"><h1>ORION</h1><p>Elige un juego</p></div><div class="v184Juegos">'+V184_JUEGOS.map(j=>'<button type="button" data-p="'+j.p+'"><i style="background-image:url('+j.img+');background-position-x:'+j.x+'"></i><span><em>'+j.n+'</em><strong>'+j.t+'</strong><small>'+j.d+'</small></span></button>').join('')+'</div>';
+ else if(v119Page==='orion')body=logo+'<nav>'+v184Boton('data-a="story"','Historia',n?(done||r.mission.choice?'Continúa':'Empieza')+' en la misión '+n.n+' · '+n.title:'Las '+tot+' misiones completadas','go')
+  +v184Boton('data-p="sel"','Academia','Practica misiones y arcade · '+done+' de '+tot+' completadas')+v184Boton('data-o="v71OpenSettings"','Ajustes','Sonido, imagen y controles')+'</nav>'
+  +'<footer><button type="button" data-a="pilot">Piloto'+(p.points?' · '+p.points+(p.points===1?' punto':' puntos'):'')+'</button><button type="button" data-o="v71OpenHangar">Hangar</button><button type="button" data-a="diary">Diario</button><button type="button" data-o="v71OpenHelp">Controles</button><button type="button" data-o="v73CineGallery">Cinemáticas</button><span>'+v71Save.salvage+' salvage</span></footer>';
+ else if(v119Page==='ecos')body=logo+'<nav>'+v184Boton('data-e="historia"','Historia',sig<0?'Las 7 fases superadas':(nE?'Continúa':'Empieza')+' en la fase '+(sig+1)+' · '+V184_FASES[sig][1],'go')
+  +v184Boton('data-p="ecosel"','Academia','Elige fase · '+nE+' de 7 superadas')+v184Boton('data-p="ecosaj"','Ajustes','Dificultad e imagen')+'</nav>';
+ else if(v119Page==='mando')body=logo+'<nav>'+v184Boton('data-m=""','Jugar','Elige dificultad y manda desde aquí','go')+v184Boton('data-m="#movil"','Conexión móvil','Escanea un código y tu móvil será el mando')+'</nav>';
+ else if(v119Page==='ecosel')body=back+'<h2>Academia</h2><p class="lead">Las fases de Ecos, en el orden que quieras.</p><div class="v119Arc">'+V184_FASES.map((f,i)=>v184Boton('data-e="fase-'+i+'"',f[1],i>6?'Arena sin fin':'Fase '+(i+1)+(hechas[i]?' · Superada':''))).join('')+'</div>';
+ else if(v119Page==='ecosaj')body=back+'<h2>Ajustes de Ecos</h2><h3>Dificultad</h3>'+v184Opciones('orion_ecos_dif','1',[['0','Fácil'],['1','Normal'],['2','Difícil']])+'<h3>Calidad de imagen</h3>'+v184Opciones('orion_ecos_cal','auto',[['auto','Automática'],['2','Alta'],['1','Media'],['0','Baja']])+'<p class="lead">Se guarda al tocar.</p>';
+ else body=back+'<h2>Academia</h2><p class="lead">Practica cualquiera sin mover la campaña. La historia avanza desde la base Céfiro.</p><div class="v119Grid">'
   +V119_SEL.filter(q=>V119_MISSIONS[q.m]&&(V119_MISSIONS[q.m].key!=='mission08'||window.ORION_M08_ENABLED!==false)).map(q=>{const m=V119_MISSIONS[q.m],st=m.done(r)?'Completada':m.open(r)?'Disponible':'Pendiente en la historia';
    return'<article class="'+(m.done(r)?'done':'')+'"><i class="'+(q.top?'face':'')+'" style="background-image:url('+q.img()+')"></i><div><p><b>'+m.n+'</b> '+st+'</p><h3>'+m.title+'</h3><div>'
-    +(q.hub?'<button type="button" data-a="story">Jugar desde la base</button>':q.go.map((g,i)=>'<button type="button" data-g="'+q.m+':'+i+'">'+g[0]+'</button>').join(''))+'</div></div></article>';}).join('')+'</div>';
- else body=back+'<h2>Arcade</h2><p class="lead">Partidas sueltas. Dan salvage y experiencia.</p><div class="v119Arc">'+v119Arcade().map((b,i)=>'<button type="button" data-k="'+i+'"><strong>'+b.t+'</strong><small>'+b.s+'</small></button>').join('')+'</div>';
- host.className=v119Page;host.innerHTML='<div class="in">'+body+'</div>';}
+    +(q.hub?'<button type="button" data-a="story">Jugar desde la base</button>':q.go.map((g,i)=>'<button type="button" data-g="'+q.m+':'+i+'">'+g[0]+'</button>').join(''))+'</div></div></article>';}).join('')+'</div><h2 class="arcade">Arcade</h2><p class="lead">Partidas sueltas. Dan salvage y experiencia.</p><div class="v119Arc">'+v119Arcade().map((b,i)=>v184Boton('data-k="'+i+'"',b.t,b.s)).join('')+'</div>';
+ host.className=v119Page;host.style.setProperty('--key','url('+(J?J.img:V71_ASSETS.keyart)+')');host.innerHTML='<div class="in">'+body+'</div>';}
 function v119Arcade(){const T={campaign:['Campaña clásica','Siete episodios, del cinturón al Leviathan'],survival:['Supervivencia','Oleadas sin fin'],timeattack:['Contrarreloj','180 segundos, objetivo 15.000'],
   runner:['Asteroides','Corredor y esquivas al límite'],combat:['Combate','Tres sectores clásicos'],city:['Mecha horizontal','Formaciones y jefe mecha']},
   S={sky:['Azoteas','Caza, híbrido y mecha'],tank:['Tanque terrestre','Avenida en llamas, civiles y el Demoledor'],boss:['Rival transformable','Solo el jefe']};
@@ -22774,11 +22790,14 @@ function v119Arcade(){const T={campaign:['Campaña clásica','Siete episodios, d
  for(const b of document.querySelectorAll('#v73CityTest [data-v73-section]')){const t=S[b.dataset.v73Section];if(t)o.push({t:t[0],s:t[1],el:b});}
  const c=$('v71Continue');if(c&&!c.hidden)o.unshift({t:'Continuar campaña clásica',s:'Episodio '+((v71Save.campaign.chapter||0)+1),el:c});return o;}
 (()=>{const t=document.getElementById('v71Title');if(!t)return;
- const m=document.createElement('div');m.id='v119Menu';t.appendChild(m);t.style.setProperty('--key','url('+V71_ASSETS.keyart+')');
+ const m=document.createElement('div');m.id='v119Menu';t.appendChild(m);
  m.onclick=e=>{const b=e.target.closest&&e.target.closest('button');if(!b)return;unlock();const d=b.dataset;
-  if(d.p){v119Page=d.p;v119RenderMenu();m.scrollTop=0;return;}
+  if(d.p){v119Page=d.p;v119RenderMenu();m.scrollTop=0;if(!e.detail)m.querySelector('button')?.focus();return;} /* con teclado, el foco sigue en la página nueva */
+  if(d.e){v182Ecos('#'+d.e);return;}
+  if('m' in d){location.href='mando/'+d.m;return;}
+  if(d.k2){try{localStorage.setItem(d.k2,d.v);}catch(_){}v119RenderMenu();m.querySelector('[data-k2="'+d.k2+'"][data-v="'+d.v+'"]')?.focus();return;}
   if(d.o){const x=document.getElementById(d.o);if(x)x.click();return;}
-  if(d.a==='story'){v119Page='home';const r=v91EnsureSave(),done=r.mission.completions>0;v91OpenHub(done?'bridge':undefined);return;}
+  if(d.a==='story'){v119Page='orion';const r=v91EnsureSave(),done=r.mission.completions>0;v91OpenHub(done?'bridge':undefined);return;}
   if(d.a==='pilot'){v119OpenPilot();return;}
   if(d.g){const [q,i]=d.g.split(':').map(Number),g=V119_SEL.find(x=>x.m===q).go[i][1];if(typeof g==='function')g();else{const x=document.getElementById(g);if(x)x.click();}return;}
   if(d.k){const a=v119Arcade()[+d.k];if(a)a.el.click();}};
@@ -23997,11 +24016,9 @@ function v131Diary(){const m=v131Meters(),q=v131Ending(),bar=(t,v,s)=>'<div clas
   +'<ul>'+v131Facts().map(x=>'<li>'+v91Esc(x)+'</li>').join('')+'</ul>'+(q?'<p class="v119Up">Final conseguido: '+q.n+'</p>':'')+'<div class="v119Row"><button type="button" class="main" data-a="close">Cerrar</button><button type="button" data-a="pro">Ver el prólogo</button></div></div>','dim');
  e.onclick=ev=>{const b=ev.target.closest&&ev.target.closest('[data-a]');if(!b){if(ev.target===e)e.hidden=true;return;}e.hidden=true;if(b.dataset.a==='pro')v131Prologue();};return true;}
 /* menu y base */
-const v131Menu=v119RenderMenu;
-v119RenderMenu=function(){v131Menu();if(v119Page!=='home')return;const f=document.querySelector('#v119Menu footer');if(!f)return;const b=document.createElement('button');b.type='button';b.dataset.a='diary';b.textContent='Diario';f.prepend(b);};
 document.getElementById('v119Menu')?.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-a]');if(!b)return;
  if(b.dataset.a==='diary'){e.stopImmediatePropagation();v131Diary();}
- else if(b.dataset.a==='story'&&!V119_TEST&&!v131H().visto.pro&&!(window.__ORION_DEV__&&!window.__ORION_ENTRY__)){const r=v91EnsureSave();if(r.mission.completions>0){v131H().visto.pro=1;return;}e.stopImmediatePropagation();unlock();v131Prologue(()=>{v119Page='home';v91OpenHub();});}},true);
+ else if(b.dataset.a==='story'&&!V119_TEST&&!v131H().visto.pro&&!(window.__ORION_DEV__&&!window.__ORION_ENTRY__)){const r=v91EnsureSave();if(r.mission.completions>0){v131H().visto.pro=1;return;}e.stopImmediatePropagation();unlock();v131Prologue(()=>{v119Page='orion';v91OpenHub();});}},true);
 const v131Rooms=v91RoomActions;
 v91RoomActions=function(){const o=v131Rooms();return !V119_TEST&&['bridge','canteen'].includes(v91EnsureSave().room)?o+v91Btn('diary','Diario de Orion','Sincronía, memoria y consecuencias'):o;};
 const v131Act=v91Action;v91Action=function(a){if(a==='diary')return v131Diary();return v131Act(a);};
@@ -24036,18 +24053,12 @@ function v180Creditos(fin){const q=v131Ending(),sp=v91EnsureSave().mission07?.fa
  e.setAttribute('role','dialog');e.setAttribute('aria-label','Créditos');e.hidden=false;
  e.innerHTML='<div class="ro"><p>Cosmic Saga</p><h2>ORION</h2>'+(q?'<h3>Final: '+q.n+'</h3>':'')+G.map(g=>'<h4>'+g[0]+'</h4>'+g[1].map(x=>'<b>'+v91Esc(x)+'</b>').join('')).join('')
   +'<i>«Tres luces, Mara. Las tres.»</i><strong>Gracias por jugar</strong></div><div class="fi"><button type="button" class="main">Continuar</button><button type="button" class="eco">Seguir en Ecos</button></div>';
- const eco=e.querySelector('.eco');eco.onclick=v182Ecos;let ya=false;const cierra=()=>{if(ya)return;ya=true;window.removeEventListener('keydown',tecla,true);e.hidden=true;if(fin)fin();};
+ const eco=e.querySelector('.eco');eco.onclick=()=>v182Ecos();let ya=false;const cierra=()=>{if(ya)return;ya=true;window.removeEventListener('keydown',tecla,true);e.hidden=true;if(fin)fin();};
  const tecla=ev=>{if(ev.code==='Tab')return;ev.stopImmediatePropagation();ev.preventDefault();if(!ev.repeat&&['Escape','Enter','Space'].includes(ev.code)){if(ev.code!=='Escape'&&document.activeElement===eco)v182Ecos();else cierra();}};
  window.addEventListener('keydown',tecla,true);e.querySelector('button').onclick=cierra;e.querySelector('.ro').onanimationend=()=>e.classList.add('ya');e.classList.remove('ya');
  if(!document.body.classList.contains('v73-touch'))e.querySelector('button').focus({preventScroll:true});return true;}
 /* DLC «Ecos»: vive en su propio repositorio, en el mismo dominio, y lee esta partida. Se guarda antes de salir porque v71Persist espera 120 ms */
-function v182Ecos(){try{localStorage.setItem(V71_SAVE_KEY,JSON.stringify(v71Save));}catch(_){}location.href='https://ivanmardones77.github.io/ORION-ECOS/';}
-const v182Menu=v119RenderMenu;
-v119RenderMenu=function(){v182Menu();const n=v119Page==='home'&&document.querySelector('#v119Menu nav');if(!n)return;const b=document.createElement('button');b.type='button';b.className='eco';b.innerHTML='<strong>DLC · Ecos</strong><small>'+(v91EnsureSave().mission08?.completions>0?'Te llaman con tu voz':'Después del final')+'</small>';b.onclick=ev=>{ev.stopPropagation();v182Ecos();};n.appendChild(b);};
-/* DLC «Alto Mando»: vive en mando/, con sus propias partidas */
-const v183Menu=v119RenderMenu;
-v119RenderMenu=function(){v183Menu();const n=v119Page==='home'&&document.querySelector('#v119Menu nav');if(!n)return;const b=document.createElement('button');b.type='button';b.className='eco';b.innerHTML='<strong>DLC · Alto Mando</strong><small>Dos ejércitos bajo tu mando</small>';b.onclick=ev=>{ev.stopPropagation();location.href='mando/';};n.appendChild(b);};
-if(!V119_TEST&&v119Page==='home')v119RenderMenu();
+function v182Ecos(en=''){try{localStorage.setItem(V71_SAVE_KEY,JSON.stringify(v71Save));}catch(_){}location.href='https://ivanmardones77.github.io/ORION-ECOS/'+en;}
 /* el tema principal suena en los créditos */
 const v180Ctx=v83Context;v83Context=function(){const e=document.getElementById('orionFin');return e&&!e.hidden?'title':v180Ctx();};
 const v180Diary=v131Diary;v131Diary=function(){v180Diary();const w=document.querySelector('#v131Diary .v119Row');if(w&&v91EnsureSave().mission08?.completions>0){const b=document.createElement('button');b.type='button';b.textContent='Ver el epílogo';b.onclick=ev=>{ev.stopPropagation();document.getElementById('v131Diary').hidden=true;v180Epilogo();};w.appendChild(b);}return true;};
@@ -27935,7 +27946,7 @@ body[data-quality="medium"] *,body[data-quality="low"] *{backdrop-filter:none!im
 #v71Title[hidden]{display:none!important}
 #v71Title>.v71Card{display:none!important}
 #v119Menu{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;color:#f4ecdc;font-family:OrionUI,Arial,Helvetica,sans-serif;background:linear-gradient(90deg,rgba(5,8,19,.9),rgba(5,8,19,.45) 46%,rgba(5,8,19,0) 72%),linear-gradient(0deg,rgba(5,8,19,.85),transparent 34%),var(--key) 62% 40%/cover no-repeat #050813}
-#v119Menu.sel,#v119Menu.arc{background:linear-gradient(rgba(5,8,19,.86),rgba(5,8,19,.94)),var(--key) 62% 40%/cover no-repeat #050813}
+#v119Menu:is(.sel,.ecosel,.ecosaj){background:linear-gradient(rgba(5,8,19,.86),rgba(5,8,19,.94)),var(--key) 62% 40%/cover no-repeat #050813}
 #v119Menu .in{min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;padding:max(28px,env(safe-area-inset-top)) max(clamp(20px,5vw,72px),env(safe-area-inset-right)) max(22px,env(safe-area-inset-bottom)) max(clamp(20px,5vw,72px),env(safe-area-inset-left))}
 #v119Menu button{font-family:inherit!important;text-transform:none!important;letter-spacing:0!important;border-radius:3px!important;box-shadow:none!important;cursor:pointer;touch-action:manipulation}
 #v119Menu button:focus-visible,.v119Layer button:focus-visible{outline:3px solid #8dffd8!important;outline-offset:2px}
@@ -27973,6 +27984,28 @@ body[data-quality="medium"] *,body[data-quality="low"] *{backdrop-filter:none!im
  .v119Grid article{flex-direction:row}.v119Grid i{width:104px;height:auto;flex:none}.v119Logo h1{font-size:25vw}#v119Menu footer span{margin-left:0;width:100%}}
 @media(orientation:landscape) and (max-height:520px){#v119Menu .in{padding-top:14px;padding-bottom:10px}.v119Logo{padding-bottom:8px}.v119Logo h1{font-size:62px}.v119Logo span{font-size:13px}
  #v119Menu nav{grid-template-columns:repeat(3,1fr);width:min(700px,100%);gap:7px}#v119Menu nav button,#v119Menu nav .go{padding:8px 14px;min-height:50px}#v119Menu nav .go strong{font-size:18px}#v119Menu nav strong{font-size:16px}#v119Menu footer{margin-top:6px}}
+/* portada: tres juegos */
+#v119Menu.home{background:#050813}
+#v119Menu.home .in{padding-top:max(18px,env(safe-area-inset-top));gap:16px}
+html body #v119Menu .v184Cab{display:flex;align-items:center;gap:22px;margin:0;padding:0}html body #v119Menu .v184Cab h1{width:clamp(150px,19vw,290px)!important;margin:0!important}html body #v119Menu .v184Cab p{margin:0;font-size:19px;color:#d5e1f0}
+.v184Juegos{flex:1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;min-height:0}
+#v119Menu .v184Juegos button{position:relative;overflow:hidden;min-height:260px;padding:0;border:0;background:#0e1932;color:#f4ecdc;text-align:left;white-space:normal;clip-path:var(--mk-cut)}
+.v184Juegos i{position:absolute;inset:0;background:center/cover;transition:transform .35s cubic-bezier(.2,.8,.2,1)}
+.v184Juegos button:hover i,.v184Juegos button:focus-visible i{transform:scale(1.05)}
+.v184Juegos span{position:absolute;inset:auto 0 0;padding:90px 22px 22px;background:linear-gradient(0deg,rgba(5,8,19,.96) 38%,transparent)}
+.v184Juegos em{font:700 16px OrionUI,Arial,sans-serif;color:#ffd76a}
+.v184Juegos strong{display:block;font:italic 900 clamp(30px,3.5vw,54px)/1 OrionDisplay,Impact,OrionUI,sans-serif;color:#fff3dc}
+.v184Juegos small{display:block;margin-top:8px;font-size:16px;line-height:1.35;color:#d5e1f0}
+#v119Menu .v184Juegos button:focus-visible{outline-offset:-4px}
+.v184Juegos button::after{content:"";position:absolute;inset:auto 0 0;height:6px;background:#e0552f}.v184Juegos button:hover::after,.v184Juegos button:focus-visible::after{background:#ffd76a}
+/* página de cada juego */
+#v119Menu:is(.orion,.ecos,.mando) .v119Logo{margin-top:auto;margin-bottom:0;padding-bottom:22px}html body #v119Menu .v119Logo.txt h2{margin:0;font-size:clamp(54px,9vw,120px);line-height:.95;text-shadow:4px 4px 0 #a42b30}.v119Logo p{margin:16px 0 0;max-width:34em;font-size:17px;line-height:1.4}
+#v119Menu:is(.orion,.ecos,.mando) nav strong{font-size:23px}
+#v119Menu h2.arcade{margin-top:34px}#v119Menu h3{font-size:20px;margin:18px 0 8px;color:#fff3dc}
+.v184Op{display:flex;flex-wrap:wrap;gap:8px}#v119Menu .v184Op button{min-width:120px;min-height:52px;padding:10px 18px;border:0;background:#1a2b52;color:#f4ecdc;font-size:17px;font-weight:700}#v119Menu .v184Op button[aria-pressed=true]{background:#e0552f;color:#fff}
+@media(max-width:720px) and (orientation:portrait){.v184Juegos{grid-template-columns:none;grid-template-rows:repeat(3,minmax(170px,1fr));gap:12px}#v119Menu .v184Juegos button{min-height:170px}.v184Juegos span{padding:60px 16px 16px}.v184Juegos small{font-size:14.5px;margin-top:4px}.v184Juegos i{background-position-y:22%}}
+@media(orientation:landscape) and (max-height:520px){#v119Menu.home .in{gap:8px;padding-top:10px}html body #v119Menu .v184Cab h1{width:130px!important}html body #v119Menu .v184Cab p{font-size:15px}.v184Juegos{gap:10px}#v119Menu .v184Juegos button{min-height:200px}.v184Juegos span{padding:50px 14px 14px}.v184Juegos strong{font-size:27px}.v184Juegos small{font-size:13.5px;margin-top:3px}
+ #v119Menu:is(.orion,.ecos,.mando) .v119Logo{padding-bottom:10px}html body #v119Menu .v119Logo.txt h2{font-size:46px}html body #v119Menu.orion .v119Logo h1{width:200px!important}.v119Logo p{margin-top:6px;font-size:14px}#v119Menu:is(.orion,.ecos,.mando) nav strong{font-size:18px}#v119Menu nav button{white-space:normal!important}}
 /* tarjetas */
 .v119Layer{position:fixed;inset:0;z-index:215;display:grid;place-items:center;padding:14px;overflow:auto;color:#f4ecdc;font-family:OrionUI,Arial,Helvetica,sans-serif}
 .v119Layer[hidden]{display:none!important}.v119Layer.dim{background:rgba(4,7,17,.8)}

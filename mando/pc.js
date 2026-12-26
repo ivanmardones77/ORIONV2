@@ -51,7 +51,8 @@ function frente(f) { F = f; caja = []; if (S.sel && S.sel[0] !== f) S.sel = null
 const suenaA = () => enAsalto(m, 0) || enAsalto(m, 1) ? 'asalto' : F;
 
 /* ---------- móvil ---------- */
-const hilo = enlace('pc', o => { const mal = obedece(o); if (mal && typeof o.n === 'string') av.push({ n: o.n.slice(0, 20), txt: mal }); }, r => { if (r.relevo) { pausa = true; return radio('nilo', 'Has abierto Alto Mando en otra ventana. El móvil obedece ahora a esa.', 'peligro'); } if (r.moviles > red.moviles) { $('#conecta').hidden = true; if (m) radio('nilo', 'Móvil de mando conectado.', 'bien'); } red = r; avisaEnlace(); });
+let pideMovil = location.hash === '#movil'; // desde el menú de ORION, «Conexión móvil»: el QR sale en cuanto se sabe la dirección
+const hilo = enlace('pc', o => { const mal = obedece(o); if (mal && typeof o.n === 'string') av.push({ n: o.n.slice(0, 20), txt: mal }); }, r => { if (r.relevo) { pausa = true; return radio('nilo', 'Has abierto Alto Mando en otra ventana. El móvil obedece ahora a esa.', 'peligro'); } if (r.moviles > red.moviles) { $('#conecta').hidden = true; if (m) radio('nilo', 'Móvil de mando conectado.', 'bien'); } red = r; avisaEnlace(); if (pideMovil) { pideMovil = false; if (!r.moviles) conecta(); } });
 if (hilo.invitado()) hilo.invita(); // la página se ha recargado con un móvil ya emparejado
 function obedece(o, aqui) { // devuelve el motivo si no se puede · aqui: la orden viene del ratón y ya se está mirando el sitio
   if (!o || typeof o !== 'object') return;
