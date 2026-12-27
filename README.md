@@ -14,9 +14,11 @@ Cinco sectores. En cada uno, un tower defense de tres oleadas y después su nave
 
 - Torres: toca un hueco y elige Ráfaga (rápida), Cañón (rompe blindaje) o Freno (ralentiza). Toca una torre para mejorarla.
 - Disparo de mando: mantén pulsada una torre y suelta cuando el anillo se ponga blanco. La Ráfaga alcanza a seis, el Cañón revienta una zona y el Freno congela; lo congelado sufre el doble con el Cañón.
+- Cadena de mando: tras un perfecto se enciende otra torre en dorado. Aciértala también y la cadena sube: ×2, ×3 y, a la cuarta, salva total con todas las torres.
+- Élite: una por sector (dos en los últimos). Protege a los que lleva alrededor y su escudo solo cae con un disparo perfecto.
 - A mano: toca los kamikazes antes de que averíen una torre, y levanta el escudo justo cuando algo llegue a tu línea para devolverlo. Tocar el portal adelanta la oleada y da suministros.
 - Nave capital: tus torres se repliegan y pelean contigo. Mantén pulsada una de sus armas y suelta en blanco, dispara al arma que brilla para cortar su ataque, levanta el escudo contra el cañón, vira contra el rayo y toca los misiles. Al final, toda la flota embiste.
-- Entre sectores se elige un refuerzo de tres. La campaña se guarda sola.
+- Entre sectores se elige un refuerzo de tres. La campaña se guarda sola. Tras dos derrotas seguidas se puede pedir ayuda.
 
 - Jugar: doble clic en `mando/JUGAR.cmd` (o `npm run mando`) y abrir `http://127.0.0.1:8773/mando/`. No necesita instalar nada.
 - Móvil: `mando/movil.html` por la misma dirección. El servidor solo escucha en el equipo; al móvil se llega por Tailscale.

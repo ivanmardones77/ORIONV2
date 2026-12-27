@@ -22,7 +22,7 @@ export const REFUERZOS = {
 };
 export const azar = m => { m.s = (m.s * 1664525 + 1013904223) >>> 0; return m.s / 4294967296; };
 export const cuantos = (m, r) => m.ref.filter(x => x === r).length;
-export const blanca = m => CARGA.blanca * (1 + .5 * cuantos(m, 'artilleros'));
+export const blanca = m => Math.min(.9, CARGA.blanca * (1 + .5 * cuantos(m, 'artilleros')));
 export const tope = m => 100 * (1 + .4 * cuantos(m, 'escudo'));
 
 // ofrece tres refuerzos distintos, siempre los mismos para la misma partida

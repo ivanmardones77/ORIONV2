@@ -1,6 +1,6 @@
 // El mapa de ataque: la nave enemiga, sus puntos, los avisos y los gestos. Lo usan igual la pantalla grande y el móvil.
 import { NAVES, CARGA, LINEA, sitio, tapada } from './sim.js';
-import { SECTORES, TORRES, MEDIDA, RADIO, sube$ } from './torres.js';
+import { SECTORES, TORRES, MEDIDA, RADIO, AURA, sube$ } from './torres.js';
 export const A = '../assets/', PI = Math.PI;
 export const carga = n => { const i = new Image(); i.src = A + n; return i; }, lista = i => i.complete && i.naturalWidth > 0;
 const calma = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -49,13 +49,16 @@ const PUERTA = -500;
 function aviso(f, nuevo) {
   if (f.fa === 'hecha') return ['¡Sector limpio!', 'Tus torres se repliegan contigo', 'bien']; if (f.fa !== 'lucha') return null; if (f.at) return ['Sobrecarga', 'Has aguantado demasiado', 'mal'];
   if (menu.i >= 0) return f.to[menu.i] ? null : ['Elige torre', 'Ráfaga: rápida · Cañón: blindaje · Freno: frena']; if (f.es2 < 0) return ['Toca un hueco', 'Pon tu primera torre'];
+  if (f.cd) return [f.cd[1] > 3 ? '¡Salva total!' : `¡Cadena ×${f.cd[1]}!`, 'Carga la torre dorada', 'bien'];
   if (f.b.some(b => b[1] === 4)) return ['¡Kamikaze!', 'Tócalo antes de que alcance una torre', 'mal']; if (f.b.some(b => b[2] > 640 && !b[5])) return ['¡Están llegando!', 'Levanta el escudo justo al llegar', 'mal'];
+  if (f.b.some(b => b[5] > 1)) return ['¡Élite!', 'Rompe su escudo con un disparo perfecto', 'mal'];
   if (nuevo && f.b.length > 2 && f.to.some(q => q && !q[4])) return ['Mantén pulsada una torre', 'Suelta en blanco: ese disparo lo das tú']; return f.es2 > 0 ? [`Oleada ${f.ol + 1} en ${Math.ceil(f.es2)} s`, f.ol ? 'Toca el portal para adelantarla: +20' : 'Prepara tus torres'] : null;
 }
 // las barras y el aviso de arriba: los mismos en las dos pantallas
+let antesOro = 1e9;
 export function hud(f, nuevo, pausa) {
   const $ = s => document.querySelector(s), olas = SECTORES[f.n].olas.length, vi = $('#vida'), B = $('#bEsc'); vi.firstElementChild.style.transform = `scaleX(${f.v / 100})`; vi.classList.toggle('baja', f.v < 35);
-  $('#malo span').textContent = f.td ? `Oleada ${Math.max(1, f.ol)} de ${olas}` : NAVES[f.n].n; $('#malo i').style.transform = `scaleX(${f.td ? (olas - f.ol + (f.b.length ? 1 : 0)) / olas : f.nu})`; $('#malo').classList.toggle('abierto', !!f.ab); $('#racha').textContent = f.td ? '◆' + f.o : f.ra > 1 ? '×' + f.ra : '';
+  $('#malo span').textContent = f.td ? `Oleada ${Math.max(1, f.ol)} de ${olas}` : NAVES[f.n].n; $('#malo i').style.transform = `scaleX(${f.td ? (olas - f.ol + (f.b.length ? 1 : 0)) / olas : f.nu})`; $('#malo').classList.toggle('abierto', !!f.ab); const R = $('#racha'); if (f.td && f.o > antesOro && !calma) R.animate([{ transform: 'scale(1.22)' }, { transform: 'none' }], 140); antesOro = f.td ? f.o : 1e9; R.textContent = f.td ? '◆' + f.o : f.ra > 1 ? '×' + f.ra : '';
   B.firstElementChild.style.transform = `scaleX(${f.e})`; B.classList.toggle('alto', !!f.es); B.classList.toggle('urge', !f.es && (f.td ? f.b.some(b => b[2] > 700 && !b[5]) : f.a?.k === 'canon' && f.a.r < .6));
   const c = pausa || (f.td ? aviso(f, nuevo) : consejo(f, nuevo)), e = $('#grito'), k = c ? c.join('|') : ''; if (e.dataset.k === k) return; e.dataset.k = k; e.className = c?.[2] || ''; const s = document.createElement('small'); s.textContent = c?.[1] || ''; e.replaceChildren(...(c ? [c[0], s] : []));
 }
@@ -108,6 +111,7 @@ function anillo(g, T, f, u, v, r) { // tu carga: el anillo se llena, se pone bla
 
 /* ---------- las oleadas: portal, ruta, torres y enemigos ---------- */
 const PAD = carga('v169_td/pad.webp'), PORTAL = carga('v169_td/gate.webp'), CUERPO = [carga('v169_td/rafaga.webp'), carga('v169_td/canon.webp'), carga('v169_td/freno.webp')], BICHO = [['drone', 88], ['ace', 96], ['mina', 128], ['porta', 190], ['kami', 92]].map(([n, w]) => [carga(`v169_td/${n}.webp`), w]);
+const ELITE = ['turrets', 'hangar', 'core', 'turrets', 'core'].map(n => carga(`v169_td/boss-${n}.webp`)), dibujo = (k, n) => k === 5 ? [ELITE[n], 215] : BICHO[k]; // una élite por sector
 const giro = new Map(); // hacia dónde mira cada cosa, recordado entre cuadros
 const gira = (k, a) => { const b = giro.get(k) ?? a, d = Math.atan2(Math.sin(a - b), Math.cos(a - b)), r = b + d * .22; giro.set(k, r); return r; };
 function torre(g, k, niv, x, y, s, an) {
@@ -125,11 +129,14 @@ export function pintaCampo(g, T, f, t, fx) {
     if (!q) { if (f.o >= 60) { g.globalAlpha = .55 + late * .45; g.strokeStyle = VERDE; g.lineWidth = Math.max(3, 11 * s); g.beginPath(); g.moveTo(x - 24 * s, y); g.lineTo(x + 24 * s, y); g.moveTo(x, y - 24 * s); g.lineTo(x, y + 24 * s); g.stroke(); g.globalAlpha = 1; } return; }
     const [k, niv, obj, tiro, frio, rota] = q, D = Object.values(TORRES)[k], b = vivo.get(obj), al = D.al * (1 + .1 * (niv - 1)) * s; if (k === 2 && !rota) { g.fillStyle = `rgba(170,120,255,${.07 + late * .05})`; g.beginPath(); g.arc(x, y, al, 0, PI * 2); g.fill(); } if (menu.i === i || f.c?.p === i) { g.fillStyle = 'rgba(87,217,255,.08)'; g.beginPath(); g.arc(x, y, al, 0, PI * 2); g.fill(); aro(g, x, y, al, '#57d9ff88', 2); }
     let an = giro.get('t' + i) ?? -PI / 2; if (k === 2) an = t * .8; else if (b) { const [ox, oy] = T.pon(b[2], b[3]); an = gira('t' + i, Math.atan2(oy - y, ox - x)); if (tiro) { const m = R * 1.55, X = x + Math.cos(an) * m, Y = y + Math.sin(an) * m; g.globalCompositeOperation = 'lighter'; g.strokeStyle = k ? '#ffb45c' : '#8fe6ff'; g.lineWidth = Math.max(2, (k ? 15 : 7) * s); g.beginPath(); g.moveTo(X, Y); g.lineTo(ox, oy); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, (k ? 24 : 13) * s, 0, PI * 2); g.fill(); g.globalCompositeOperation = 'source-over'; if (k && !giro.get('d' + i)) fx.push({ k: 'bum', u: b[2], v: b[3], t: 0, tam: 80 }); } } giro.set('d' + i, tiro);
+    if (f.cd?.[0] === i && f.c?.p !== i) { const [dx, dy] = T.pon(...S.huecos[f.cd[3]]); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,215,106,.55)'; g.lineWidth = 9 * s; g.setLineDash([22 * s, 16 * s]); g.lineDashOffset = -t * 260 * s; g.beginPath(); g.moveTo(dx, dy); g.lineTo(x, y); g.stroke(); g.setLineDash([]); const q = g.createRadialGradient(x, y, R * .3, x, y, R * 2.2); q.addColorStop(0, 'rgba(255,215,106,.75)'); q.addColorStop(1, 'rgba(255,160,40,0)'); g.fillStyle = q; g.fillRect(x - R * 2.2, y - R * 2.2, R * 4.4, R * 4.4); g.globalCompositeOperation = 'source-over'; aro(g, x, y, R * 1.6, ORO, 7, -PI / 2, -PI / 2 + PI * 2 * f.cd[2]); }
     if (rota) g.globalAlpha = .4; torre(g, k, niv, x, y, s, an); g.globalAlpha = 1; if (rota) return texto(g, 'Averiada', x, y + 6, 15, ROJO); aro(g, x, y, R * 1.12, '#050813aa', 6); aro(g, x, y, R * 1.12, frio ? '#4b6b99' : '#dff7ff', frio ? 4 : 3 + late * 2, -PI / 2, -PI / 2 + PI * 2 * (1 - frio));
   });
-  for (const [id, k, u, v, vida, hielo] of f.b) {
-    const [x, y] = T.pon(u, v), [i, w0] = BICHO[k], w = w0 * s, a = giro.get('p' + id); let an = giro.get(id) ?? T.ang + PI / 2; if (a && (a[0] !== u || a[1] !== v)) { const [px, py] = T.pon(...a); an = gira(id, Math.atan2(y - py, x - px) + PI / 2); } giro.set('p' + id, [u, v]);
-    g.save(); g.translate(x, y); g.rotate(an); if (lista(i)) g.drawImage(i, -w / 2, -w / 2, w, w); g.restore(); if (hielo) { g.fillStyle = 'rgba(130,215,255,.45)'; g.beginPath(); g.arc(x, y, w * .5, 0, PI * 2); g.fill(); aro(g, x, y, w * .5, '#dff7ff', 2); }
+  for (const [, k, u, v, , e] of f.b) if (k === 5 && e > 1) { const [x, y] = T.pon(u, v), q = g.createRadialGradient(x, y, AURA * s * .4, x, y, AURA * s); q.addColorStop(0, 'rgba(255,70,60,.05)'); q.addColorStop(1, `rgba(255,70,60,${.2 + late * .12})`); g.fillStyle = q; g.beginPath(); g.arc(x, y, AURA * s, 0, PI * 2); g.fill(); aro(g, x, y, AURA * s, '#ff8a7a', 3); }
+  for (const [id, k, u, v, vida, est] of f.b) {
+    const hielo = est & 1, [x, y] = T.pon(u, v), [i, w0] = dibujo(k, f.n), w = w0 * s, a = giro.get('p' + id); let an = giro.get(id) ?? T.ang + PI / 2; if (a && (a[0] !== u || a[1] !== v)) { const [px, py] = T.pon(...a); an = gira(id, Math.atan2(y - py, x - px) + PI / 2); } giro.set('p' + id, [u, v]);
+    const h = giro.get('h' + id) || [vida, -1]; if (vida < h[0]) h[1] = t; h[0] = vida; giro.set('h' + id, h);
+    g.save(); g.translate(x, y); g.rotate(an + (k === 5 ? PI : 0)); if (lista(i)) { g.drawImage(i, -w / 2, -w / 2, w, w); if (t - h[1] < .07) { g.globalCompositeOperation = 'lighter'; g.drawImage(i, -w / 2, -w / 2, w, w); g.drawImage(i, -w / 2, -w / 2, w, w); g.globalCompositeOperation = 'source-over'; } } g.restore(); if (est > 1) { aro(g, x, y, w * .56, '#ff5a4d', 9); aro(g, x, y, w * .56, '#ffe3dc', 3); } if (hielo) { g.fillStyle = 'rgba(130,215,255,.45)'; g.beginPath(); g.arc(x, y, w * .5, 0, PI * 2); g.fill(); aro(g, x, y, w * .5, '#dff7ff', 2); }
     if (k === 4) aro(g, x, y, Math.max(24, w * .7), ORO, 4, t * 4, t * 4 + 4.6); else if (vida < 1) { g.fillStyle = '#050813cc'; g.fillRect(x - w * .4, y - w * .62, w * .8, 5); g.fillStyle = vida < .4 ? ROJO : VERDE; g.fillRect(x - w * .4, y - w * .62, w * .8 * vida, 5); }
   }
   if (f.c) anillo(g, T, f, ...S.huecos[f.c.p], RADIO);
@@ -140,10 +147,12 @@ export function pintaCampo(g, T, f, t, fx) {
 export function anade(fx, e, f, bocas) { // convierte lo que ha pasado en efectos. bocas: desde dónde dispara tu flota
   const en = p => sitio(f.n, p), pon = (k, u, v, x = {}) => fx.push({ k, u, v, t: 0, ...x }), dice = (txt, u, v, col = '#fff3dc', x = {}) => pon('letra', u, v, { txt, col, dura: 1, tam: 1, ...x });
   if (e.k === 'mando') {
-    if (e.perfecto || e.tipo === 'freno') pon('onda', e.u, e.v, { tam: 300 }); for (const [a, b] of e.en ? [e.en] : e.l) { pon('salva', a, b, { bu: e.u, bv: e.v, dura: .25, an: .6 + e.f * .6, d: 0, su: 0, sv: 0 }); if (!e.en) pon('bum', a, b, { tam: 60 + e.f * 30, d: .04 }); }
-    if (e.en) { for (let i = 0; i < 4 + e.f * 2; i++) pon('bum', e.en[0] + (Math.random() - .5) * 230, e.en[1] + (Math.random() - .5) * 230, { tam: 110 + Math.random() * 60, d: i * .04 }); pon('onda', ...e.en, { tam: 420 }); } dice(!e.l.length ? 'Sin blanco' : e.perfecto ? '¡Perfecto!' : '', e.u, e.v, e.l.length ? '#fff' : '#b9cbe0', { tam: 1.1 });
+    if (e.perfecto || e.tipo === 'freno') pon('onda', e.u, e.v, { tam: 300 }); for (const [a, b] of e.en ? [e.en] : e.l) { pon('salva', a, b, { bu: e.u, bv: e.v, dura: .25, an: .6 + e.f * .6, d: 0, su: 0, sv: 0 }); if (!e.en) pon('bum', a, b, { tam: 44 + e.f * 16, d: .04 }); }
+    if (e.en) { for (let i = 0; i < 3 + e.f * 2; i++) pon('bum', e.en[0] + (Math.random() - .5) * 230, e.en[1] + (Math.random() - .5) * 230, { tam: 85 + Math.random() * 45, d: i * .04 }); pon('onda', ...e.en, { tam: 420 }); } if (!e.salva) dice(!e.l.length ? 'Sin blanco' : e.n > 1 ? `¡Perfecto ×${e.n}!` : e.perfecto ? '¡Perfecto!' : '', e.u, e.v, e.l.length ? '#fff' : '#b9cbe0', { tam: 1.1 });
   }
-  else if (e.k === 'muere') { pon('bum', e.u, e.v, { tam: [70, 75, 120, 230, 95][e.b] }); if (e.b === 3) { pon('onda', e.u, e.v, { tam: 520 }); for (let i = 0; i < 5; i++) pon('bum', e.u + (Math.random() - .5) * 170, e.v + (Math.random() - .5) * 170, { tam: 130, d: i * .07 }); } if (e.roto) dice('¡Añicos!', e.u, e.v, '#bff1ff', { tam: .7, dura: .6 }); }
+  else if (e.k === 'muere') { pon('bum', e.u, e.v, { tam: [70, 75, 120, 230, 95, 250][e.b] }); if (!calma && fx.length < 160) { for (let q = 0; q < 4; q++) pon('trozo', e.u, e.v, { b: e.b, n: f.n, q, a: Math.random() * 6, w: (Math.random() - .5) * 14, x: (q % 2 ? 1 : -1) * (60 + Math.random() * 130), y: (q > 1 ? 1 : -1) * (60 + Math.random() * 130), dura: .55 + Math.random() * .3 }); pon('oro', e.u, e.v, { txt: '◆', dura: .55, d: .12, g: e.o > 15 ? 1.5 : 1 }); } if (e.b === 3 || e.b === 5) { pon('onda', e.u, e.v, { tam: 520 }); for (let i = 0; i < 5; i++) pon('bum', e.u + (Math.random() - .5) * 170, e.v + (Math.random() - .5) * 170, { tam: 130, d: i * .07 }); } if (e.roto) dice('¡Añicos!', e.u, e.v, '#bff1ff', { tam: .7, dura: .6 }); }
+  else if (e.k === 'quiebra') { pon('onda', e.u, e.v, { tam: 560 }); pon('bum', e.u, e.v, { tam: 150 }); dice('¡Escudo roto!', e.u, e.v, VERDE, { tam: 1.3 }); }
+  else if (e.k === 'salva') { pon('onda', 120, 0, { tam: 1100 }); dice('¡Salva total!', 120, 0, ORO, { tam: 2, dura: 1.5 }); }
   else if (e.k === 'tocada') { const [u, v] = SECTORES[f.n].huecos[e.i]; pon('bum', u, v, { tam: 190 }); pon('onda', u, v, { tam: 300 }); }
   else if (e.k === 'pone') { const [u, v] = SECTORES[f.n].huecos[e.i]; pon('onda', u, v, { tam: 230 }); if (e.niv) dice('Nivel ' + e.niv, u, v, ORO); }
   else if (e.k === 'ola') dice('¡Oleada ' + e.n + '!', 100, 0, '#ff8a5c', { tam: 1.7, dura: 1.4 });
@@ -164,6 +173,8 @@ export function pintaFx(g, T, fx, dt) {
     else if (x.k === 'salva') { const k = t / x.dura; if (k > 1) { fuera(); continue; } const [a, b] = T.pon(x.bu, x.bv), [c, d] = T.pon(x.u + x.su, x.v + x.sv); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; for (const [an, col] of [[26, 'rgba(40,140,255,.35)'], [11, 'rgba(110,220,255,.8)'], [4, '#fff']]) { g.globalAlpha = 1 - k * k; g.strokeStyle = col; g.lineWidth = Math.max(1, an * x.an * T.s); g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
     else if (x.k === 'bala') { if (t > x.dura) { fuera(); continue; } g.fillStyle = `rgba(255,70,50,${.4 * (1 - t / x.dura)})`; g.fillRect(0, 0, T.w, T.h); }
     else if (x.k === 'rayo') { const k = t / x.dura; if (k > 1) { fuera(); continue; } g.save(); g.translate(T.cx, T.cy); g.rotate(T.ang); g.scale(T.s, T.s); g.globalCompositeOperation = 'lighter'; const an = Math.sin(k * PI); for (const [w, col] of [[430, 'rgba(255,40,30,.4)'], [280, 'rgba(255,90,60,.6)'], [110, '#fff']]) { g.fillStyle = col; g.beginPath(); g.moveTo(x.u, x.v - 20 * an); g.lineTo(2400, x.l * 330 - w * an); g.lineTo(2400, x.l * 330 + w * an); g.lineTo(x.u, x.v + 20 * an); g.fill(); } g.restore(); }
-    else if (x.k === 'letra') { const k = t / x.dura; if (k > 1 || !x.txt) { fuera(); continue; } const e = Math.min(1, t / .1); texto(g, x.txt, Math.min(T.w - 90, Math.max(90, X)), Math.max(80, Y - (T.pie ? 40 : 60) - t * 40), (T.pie ? 30 : 42) * x.tam * (1.6 - e * .6), x.col, Math.min(1, (1 - k) * 3)); }
+    else if (x.k === 'trozo') { const k = t / x.dura, [i, w0] = dibujo(x.b, x.n); if (k > 1) { fuera(); continue; } if (!lista(i)) continue; const a = i.naturalWidth / 2, b = i.naturalHeight / 2, w = w0 * T.s * .5, e = 1 - (1 - k) ** 2; g.save(); g.globalAlpha = Math.min(1, (1 - k) * 2); g.translate(X + x.x * T.s * e * 1.4, Y + x.y * T.s * e * 1.4); g.rotate(x.a + x.w * e); g.drawImage(i, x.q % 2 * a, (x.q >> 1) * b, a, b, -w / 2, -w / 2, w, w); g.restore(); }
+    else if (x.k === 'oro') { const k = t / x.dura; if (k > 1) { fuera(); continue; } const e = k * k; g.globalAlpha = .95; g.fillStyle = ORO; const r = (T.pie ? 7 : 9) * x.g, px = X + (T.w / 2 - X) * e, py = Y + (22 - Y) * e - Math.sin(k * PI) * 30; g.beginPath(); g.moveTo(px, py - r); g.lineTo(px + r, py); g.lineTo(px, py + r); g.lineTo(px - r, py); g.fill(); g.globalAlpha = 1; }
+    else if (x.k === 'letra') { const k = t / x.dura; if (k > 1 || !x.txt) { fuera(); continue; } const e = Math.min(1, t / .1), mw = Math.min(T.w / 2, (T.pie ? 30 : 42) * x.tam * x.txt.length * .3); texto(g, x.txt, Math.min(T.w - mw, Math.max(mw, X)), Math.max(80, Y - (T.pie ? 40 : 60) - t * 40), (T.pie ? 30 : 42) * x.tam * (1.6 - e * .6), x.col, Math.min(1, (1 - k) * 3)); }
   }
 }
