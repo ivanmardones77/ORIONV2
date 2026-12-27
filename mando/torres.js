@@ -99,7 +99,7 @@ export function paso(m, dt) {
 // b: [id, clase, u, v, vida, 1 helado + 2 con escudo] · cd: la cadena, [torre dorada, cuánto valdrá, tiempo 0-1, de qué torre viene] · to: por hueco, 0 o [tipo, nivel, objetivo, ha disparado ahora, enfriado 0-1, rota]
 export const foto = m => ({ td: 1, n: m.n, t: r2(m.t), fa: m.fase, v: r2(m.vida), e: r2(m.escudo / tope(m)), es: m.alto ? 1 : 0, ra: m.racha, at: m.atasco > 0 ? 1 : 0, z: r2(blanca(m)), o: m.oro, ol: m.ola, es2: m.espera > 99 ? -1 : m.cola.length || m.bichos.length ? 0 : r2(m.espera), mi: [], p: [],
   c: m.carga && { p: m.carga.p, t: r2(m.carga.t) }, b: m.bichos.map(b => [b.id, CLASES.indexOf(b.k), Math.round(b.u), Math.round(b.v), r2(b.vida / b.max), (b.hielo > 0 ? 1 : 0) + (b.esc ? 2 : 0)]), cd: m.cad && [m.cad.p, m.cad.n + 1, r2(m.cad.t / CADENA), m.cad.de], to: m.torres.map(T => T ? [TIPOS.indexOf(T.k), T.niv, T.obj, T.tiro < .09 ? 1 : 0, r2(T.frio / FRIO), T.rota > 0 ? 1 : 0] : 0) });
-export const reserva = m => m.torres.filter(Boolean).map(T => [TIPOS.indexOf(T.k), T.niv]); // las que pelean luego contra la nave capital
+export const reserva = m => m.torres.flatMap((T, i) => T ? [[TIPOS.indexOf(T.k), T.niv, i]] : []); // las que pelean luego: contra la nave capital, o cada una en su hueco en el contraataque
 
 // jugador automático: tino 0 (nada) a 1 (muy bueno). solo: usa un único tipo de torre, para ver si hay una que gane siempre
 export function bot(m, tino, dado, solo) {

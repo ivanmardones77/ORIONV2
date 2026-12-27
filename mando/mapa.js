@@ -26,7 +26,7 @@ export function busca(T, f, x, y) {
 export function maneja(c, ve, manda) {
   const dedos = new Map(), aqui = e => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   c.addEventListener('pointerdown', e => {
-    const F = ve(); if (!F || e.button > 0) return; e.preventDefault(); const [x, y] = aqui(e), b = F.f.td ? buscaTorre(F.T, F.f, x, y, manda) : busca(F.T, F.f, x, y); if (F.f.td && !b) return; if (b?.id !== undefined) return manda({ t: 'toca', id: b.id });
+    const F = ve(); if (!F || F.f.gu || e.button > 0) return; e.preventDefault(); const [x, y] = aqui(e), b = F.f.td ? buscaTorre(F.T, F.f, x, y, manda) : busca(F.T, F.f, x, y); if (F.f.td && !b) return; if (b?.id !== undefined) return manda({ t: 'toca', id: b.id });
     const d = { v: F.T.lee(x, y)[1], t: performance.now(), p: b ? b.p : null, ya: false }; dedos.set(e.pointerId, d); try { c.setPointerCapture(e.pointerId); } catch { /* el dedo ya no está */ }
     if (b) { if (!F.f.td || F.f.to[b.p]) manda({ t: 'carga', p: b.p }); } else if (F.f.a?.k === 'rayo') { d.ya = true; manda({ t: 'vira', l: d.v < 0 ? -1 : 1 }); }
   });
@@ -58,9 +58,12 @@ function aviso(f, nuevo) {
 let antesOro = 1e9;
 export function hud(f, nuevo, pausa) {
   const $ = s => document.querySelector(s), olas = SECTORES[f.n].olas.length, vi = $('#vida'), B = $('#bEsc'); vi.firstElementChild.style.transform = `scaleX(${f.v / 100})`; vi.classList.toggle('baja', f.v < 35);
-  $('#malo span').textContent = f.td ? `Oleada ${Math.max(1, f.ol)} de ${olas}` : NAVES[f.n].n; $('#malo i').style.transform = `scaleX(${f.td ? (olas - f.ol + (f.b.length ? 1 : 0)) / olas : f.nu})`; $('#malo').classList.toggle('abierto', !!f.ab); const R = $('#racha'); if (f.td && f.o > antesOro && !calma) R.animate([{ transform: 'scale(1.22)' }, { transform: 'none' }], 140); antesOro = f.td ? f.o : 1e9; R.textContent = f.td ? '◆' + f.o : f.ra > 1 ? '×' + f.ra : '';
+  $('#malo span').textContent = f.td ? `Oleada ${Math.max(1, f.ol)} de ${olas}` : NAVES[f.n].n; $('#malo i').style.transform = `scaleX(${f.td ? (olas - f.ol + (f.b.length ? 1 : 0)) / olas : f.nu})`; $('#malo').classList.toggle('abierto', !!f.ab); const R = $('#racha'); if (f.td && f.o > antesOro && !calma) R.animate([{ transform: 'scale(1.22)' }, { transform: 'none' }], 140); antesOro = f.td ? f.o : 1e9; delete R.dataset.k; R.classList.remove('urge'); $('#vida span').textContent = 'Tu flota'; R.textContent = f.td ? '◆' + f.o : f.ra > 1 ? '×' + f.ra : '';
   B.firstElementChild.style.transform = `scaleX(${f.e})`; B.classList.toggle('alto', !!f.es); B.classList.toggle('urge', !f.es && (f.td ? f.b.some(b => b[2] > 700 && !b[5]) : f.a?.k === 'canon' && f.a.r < .6));
-  const c = pausa || (f.td ? aviso(f, nuevo) : consejo(f, nuevo)), e = $('#grito'), k = c ? c.join('|') : ''; if (e.dataset.k === k) return; e.dataset.k = k; e.className = c?.[2] || ''; const s = document.createElement('small'); s.textContent = c?.[1] || ''; e.replaceChildren(...(c ? [c[0], s] : []));
+  grita(pausa || (f.td ? aviso(f, nuevo) : consejo(f, nuevo)));
+}
+export function grita(c) { // [grande, pequeño, tono]
+  const e = document.querySelector('#grito'), k = c ? c.join('|') : ''; if (e.dataset.k === k) return; e.dataset.k = k; e.className = c?.[2] || ''; const s = document.createElement('small'); s.textContent = c?.[1] || ''; e.replaceChildren(...(c ? [c[0], s] : []));
 }
 function consejo(f, nuevo) {
   if (f.fa === 'remate') return ['¡Toda la flota!', 'Mantén hasta el final y suelta']; if (f.fa !== 'lucha') return null; if (f.at) return ['Sobrecarga', 'Has aguantado demasiado', 'mal'];
@@ -69,8 +72,8 @@ function consejo(f, nuevo) {
   return nuevo ? ['Ataca sus torres', 'Mantén pulsada una y suelta en blanco'] : null;
 }
 
-const texto = (g, t, x, y, tam, col, alfa = 1) => { g.globalAlpha = alfa; g.font = `italic 900 ${tam}px OrionDisplay,Impact,sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = tam * .2; g.strokeStyle = '#050813'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); g.globalAlpha = 1; };
-const aro = (g, x, y, r, col, an, a0 = 0, a1 = PI * 2) => { g.beginPath(); g.arc(x, y, Math.max(0, r), a0, a1); g.strokeStyle = col; g.lineWidth = an; g.stroke(); };
+export const texto = (g, t, x, y, tam, col, alfa = 1) => { g.globalAlpha = alfa; g.font = `italic 900 ${tam}px OrionDisplay,Impact,sans-serif`; g.textAlign = 'center'; g.lineJoin = 'round'; g.lineWidth = tam * .2; g.strokeStyle = '#050813'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); g.globalAlpha = 1; };
+export const aro = (g, x, y, r, col, an, a0 = 0, a1 = PI * 2) => { g.beginPath(); g.arc(x, y, Math.max(0, r), a0, a1); g.strokeStyle = col; g.lineWidth = an; g.stroke(); };
 const punto = (g, col, fila, x, y, r) => { if (lista(PUNTOS)) g.drawImage(PUNTOS, col * 384, fila * 384, 384, 384, x - r, y - r, r * 2, r * 2); };
 
 export function pintaNave(g, T, f, t, { golpe = 0, du = 0, partida = 0 } = {}) {
@@ -103,7 +106,7 @@ export function pintaNave(g, T, f, t, { golpe = 0, du = 0, partida = 0 } = {}) {
   if (f.c) anillo(g, T, f, ...sitio(f.n, f.c.p));
 }
 export const puesto = (i, n) => [650, (i - (n - 1) / 2) * Math.min(135, 680 / n)]; // dónde se repliega cada torre contra la nave capital
-function anillo(g, T, f, u, v, r) { // tu carga: el anillo se llena, se pone blanco y, si aguantas, rojo
+export function anillo(g, T, f, u, v, r) { // tu carga: el anillo se llena, se pone blanco y, si aguantas, rojo
     const [x, y] = T.pon(u, v), R = Math.max(46, r * T.s * 1.75), k = Math.min(1, f.c.t / CARGA.llena), pasa = f.c.t > CARGA.llena + f.z, blanco = k >= 1 && !pasa, col = blanco ? '#fff' : pasa ? ROJO : CIAN;
     aro(g, x, y, R, '#050813aa', 16); aro(g, x, y, R, col, blanco ? 14 : 10, -PI / 2, -PI / 2 + PI * 2 * k); if (blanco) { g.globalCompositeOperation = 'lighter'; aro(g, x, y, R + 9, 'rgba(120,220,255,.5)', 12); g.globalCompositeOperation = 'source-over'; }
     if (blanco || pasa) texto(g, blanco ? '¡Suelta!' : '¡Ya!', x, y - R - 12, T.pie ? 25 : 30, col);
@@ -114,7 +117,7 @@ const PAD = carga('v169_td/pad.webp'), PORTAL = carga('v169_td/gate.webp'), CUER
 const ELITE = ['turrets', 'hangar', 'core', 'turrets', 'core'].map(n => carga(`v169_td/boss-${n}.webp`)), dibujo = (k, n) => k === 5 ? [ELITE[n], 215] : BICHO[k]; // una élite por sector
 const giro = new Map(); // hacia dónde mira cada cosa, recordado entre cuadros
 const gira = (k, a) => { const b = giro.get(k) ?? a, d = Math.atan2(Math.sin(a - b), Math.cos(a - b)), r = b + d * .22; giro.set(k, r); return r; };
-function torre(g, k, niv, x, y, s, an) {
+export function torre(g, k, niv, x, y, s, an) {
   const i = CUERPO[k], w = (k === 2 ? 158 : 205) * s * (1 + .07 * (niv - 1)); g.save(); g.translate(x, y); g.rotate(an); if (lista(i)) g.drawImage(i, -w * (k === 2 ? .5 : .333), -w / 2, w, w); g.restore();
   g.fillStyle = ORO; for (let j = 0; j < niv - 1; j++) { g.beginPath(); g.arc(x + (j - (niv - 2) / 2) * 24 * s, y + 66 * s, 8 * s, 0, PI * 2); g.fill(); }
 }

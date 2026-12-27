@@ -14,11 +14,12 @@
 @media(max-width:899px),(max-height:499px){#bMov{display:none}#radio{left:10px;right:10px;bottom:98px;max-width:none}#radio img{width:48px;height:48px}#radio div{font-size:13.5px}#pie{right:8px;bottom:auto;top:68px;gap:4px}#pie button{padding:5px 10px;min-height:36px;font-size:12.5px}#cartel p{font-size:18px;max-width:17em}}
 @media(orientation:portrait){#pie{top:auto;bottom:94px}#radio{bottom:140px}}@media(max-height:499px) and (orientation:landscape){#radio{left:210px;right:200px;bottom:14px}#pie{top:auto;bottom:14px}}
 </style></head><body>
-<canvas id="lienzo" aria-label="Batalla: toca un hueco para poner una torre; mantén pulsada una torre o una parte de la nave enemiga para cargar y suelta para disparar"></canvas><div id="herida"></div>
+<canvas id="lienzo" aria-label="Batalla: toca un hueco para poner una torre; mantén pulsada una torre o una parte de la nave enemiga para cargar y suelta para disparar; en el contraataque, arrastra para dibujar la flecha de avance"></canvas><div id="herida"></div>
 <div id="alto" hidden><div id="nos"><div class="barra" id="vida"><i></i><span>Tu flota</span></div></div><b id="racha"></b><div id="malo"><div class="barra"><i></i><span></span></div></div></div>
 <div id="grito" role="status"></div><div id="cartel" data-off></div>
 <div id="radio" data-off role="status"><img alt="" src="../assets/v91_assets/kant.webp"><div><b>Comandante Kant</b><span></span></div></div>
 <button type="button" id="bEsc" hidden><i></i><span>Escudo<small>Mantén pulsado · Espacio</small></span></button>
+<div id="mandos" hidden></div>
 <div id="pie" hidden><button type="button" id="bMov">Usar el móvil</button><button type="button" id="bSon">Sonido</button><button type="button" id="bPau">Pausa</button></div>
 <section id="duelo" aria-label="Duelo de ases" hidden><b role="status"></b><button type="button" data-l="-1" aria-label="Esquivar a la izquierda">◀</button><button type="button" data-l="1" aria-label="Esquivar a la derecha">▶</button><button type="button" class="salta">Saltar</button></section>
 <section class="capa" id="menu"><h1><small></small><span></span></h1><p></p><nav id="ops"></nav><nav id="mas"><button type="button" id="conectar">Conectar el móvil<small>El campo de batalla, entero en tu mano</small></button></nav><a href="../index.html">Volver a ORION</a></section>
