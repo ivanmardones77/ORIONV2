@@ -10,17 +10,17 @@ Publicado con GitHub Pages desde la rama `main`.
 
 ## DLC Alto Mando (`mando/`)
 
-Dos ejércitos llevados por IA pelean en órbita y en tierra. El jugador es el comandante: desde el móvil manda escuadras, levanta torres y lanza ataques orbitales, y el PC enseña la batalla.
+Cinco sectores. En cada uno, un tower defense de tres oleadas y después su nave capital, en la misma pantalla y con el mismo dedo.
 
-Cada punto sirve para algo: el silo da el misil, los radares dan vista y alcance, el astillero y el taller abaratan, y el reactor acelera la energía. Si el Coro lanza un misil, el móvil enseña «¡Esquivar!». Al caer una nave capital, quien la pierde lanza un último asalto de 75 s contra una base sin escudo; después, la flota rival bombardea la suya. ORION carga a tu orden, el PEM con el misil encima hace combo y dejar el dedo cerca de un enemigo abre una lupa para marcarlo. El Coro usa las mismas armas, siempre con aviso. En Difícil esquiva casi todos los misiles: solo caen de lleno sobre lo que esté apagado con PEM. Cada par de minutos media flota de cada bando llega por salto, con su acorazado (un rayo que cruza el campo y se puede esquivar) o su portanaves (suelta cazas). Las naves capitales caen por partes: generadores, torretas y núcleo. «¡Ofensiva!» lanza las cuatro escuadras a la vez durante 20 s. Cada par de minutos hay algo que disputar (convoy, nave a la deriva o tormenta que apaga los radares), las escuadras ganan galones con los derribos y los pierden si caen, y hay tres mapas al azar. «Primera batalla» enseña lo básico paso a paso (`mando/guia.js`), y al acabar hay resumen y medalla.
+- Torres: toca un hueco y elige Ráfaga (rápida), Cañón (rompe blindaje) o Freno (ralentiza). Toca una torre para mejorarla.
+- Disparo de mando: mantén pulsada una torre y suelta cuando el anillo se ponga blanco. La Ráfaga alcanza a seis, el Cañón revienta una zona y el Freno congela; lo congelado sufre el doble con el Cañón.
+- A mano: toca los kamikazes antes de que averíen una torre, y levanta el escudo justo cuando algo llegue a tu línea para devolverlo. Tocar el portal adelanta la oleada y da suministros.
+- Nave capital: tus torres se repliegan y pelean contigo. Mantén pulsada una de sus armas y suelta en blanco, dispara al arma que brilla para cortar su ataque, levanta el escudo contra el cañón, vira contra el rayo y toca los misiles. Al final, toda la flota embiste.
+- Entre sectores se elige un refuerzo de tres. La campaña se guarda sola.
 
 - Jugar: doble clic en `mando/JUGAR.cmd` (o `npm run mando`) y abrir `http://127.0.0.1:8773/mando/`. No necesita instalar nada.
 - Móvil: `mando/movil.html` por la misma dirección. El servidor solo escucha en el equipo; al móvil se llega por Tailscale.
-- Sin móvil se manda directamente sobre la batalla: tocar o arrastrar tus naves, recuadro para elegir varias, y poderes y fábrica debajo. En la web abierta en un móvil, la batalla va arriba y los mandos abajo.
+- Sin móvil se juega igual con el ratón (Espacio: escudo · W/S o flechas: virar · P: pausa) o en la web abierta en un móvil.
 - En la web, «Conectar el móvil» enseña un código QR: el móvil se enlaza directamente con el PC dentro de la misma wifi. El servicio público de PeerJS solo los presenta.
-- El Cerco (solo en órbita): dibuja con una escuadra un círculo alrededor de los enemigos, sobre la batalla o en el mapa del móvil. Al cerrarse, revienta lo de dentro y da energía. Una nave grande corta la estela, salvo que esté apagada con el PEM. Con dos dedos, o con un recuadro que coja a Alfa y Bravo, es una pinza y pega el doble.
-- Cierre perfecto: toca (o pulsa E) justo cuando se juntan las puntas y el cerco pega más. Un intento por cerco; fallar no quita nada.
-- Cadena de cercos: con 3 bajas o más, la estela recarga en 3 segundos y el siguiente cerco vale ×2, luego ×3 y ×4, y acerca la ¡Ofensiva!. Se pierde si pasan 12 segundos sin trazar o si te cortan la estela.
-- En Fácil, el Coro aprieta si llevas un rato sin mandar.
-- `sim.js` reglas e IA · `pc.js` imagen · `movil.js` mando del móvil · `panel.js` botones comunes · `enlace.js`, `directo.js`, `qr.js` y `servidor.mjs` conexión.
-- Pruebas: `node --test mando/` · equilibrio: `node mando/prueba.mjs`.
+- `torres.js` reglas de las oleadas · `sim.js` reglas de las naves capitales · `mapa.js` dibujo y gestos comunes · `pc.js` pantalla grande y campaña · `movil.js` móvil · `duelo.js` vídeos · `enlace.js`, `directo.js`, `qr.js` y `servidor.mjs` conexión.
+- Pruebas: `node --test mando/` · equilibrio: `node mando/mide.mjs todo`.

@@ -22755,7 +22755,7 @@ let v119Page='home';
 const V184_JUEGOS=[
  {p:'orion',n:'ORION 1',t:'Cosmic Saga',d:'Pilota el caza que se transforma en mecha: vuelo, infiltración y duelos contra el Coro.',img:'assets/v71_assets/keyart.webp',x:'44%'},
  {p:'ecos',n:'ORION 2',t:'Ecos',d:'A pie y con el sable. Alguien pide auxilio con tu voz y tu firma.',img:'assets/portada/ecos.webp',x:'42%'},
- {p:'mando',n:'ORION 3',t:'Alto Mando',d:'Dirige dos ejércitos en órbita y en tierra, con tu móvil como mando.',img:'assets/mando_art/menu.webp',x:'62%'}];
+ {p:'mando',n:'ORION 3',t:'Alto Mando',d:'Levanta torres, dispara con ellas y revienta naves capitales, con tu móvil como mapa de ataque.',img:'assets/mando_art/menu.webp',x:'62%'}];
 const V184_PADRE={sel:'orion',ecosel:'ecos',ecosaj:'ecos'};
 /* Ecos vive en el mismo dominio y guarda en este mismo navegador: aquí se lee su progreso y se cambian sus ajustes. Fases en el orden de su sala/niveles.js */
 const V184_FASES=[['muelle','El muelle'],['forja','Los talleres'],['sueno','Los dormitorios'],['archivo','El archivo'],['brasa','Neo Alba'],['azotea','Azoteas'],['cuna','La Cuna'],['sinfin','El horizonte']];
@@ -22775,7 +22775,7 @@ function v119RenderMenu(){const host=document.getElementById('v119Menu');if(!hos
   +'<footer><button type="button" data-a="pilot">Piloto'+(p.points?' · '+p.points+(p.points===1?' punto':' puntos'):'')+'</button><button type="button" data-o="v71OpenHangar">Hangar</button><button type="button" data-a="diary">Diario</button><button type="button" data-o="v71OpenHelp">Controles</button><button type="button" data-o="v73CineGallery">Cinemáticas</button><span>'+v71Save.salvage+' salvage</span></footer>';
  else if(v119Page==='ecos')body=logo+'<nav>'+v184Boton('data-e="historia"','Historia',sig<0?'Las 7 fases superadas':(nE?'Continúa':'Empieza')+' en la fase '+(sig+1)+' · '+V184_FASES[sig][1],'go')
   +v184Boton('data-p="ecosel"','Academia','Elige fase · '+nE+' de 7 superadas')+v184Boton('data-p="ecosaj"','Ajustes','Dificultad e imagen')+'</nav>';
- else if(v119Page==='mando')body=logo+'<nav>'+v184Boton('data-m=""','Jugar','Elige dificultad y manda desde aquí','go')+v184Boton('data-m="#movil"','Conexión móvil','Escanea un código y tu móvil será el mando')+'</nav>';
+ else if(v119Page==='mando')body=logo+'<nav>'+v184Boton('data-m=""','Jugar','Cinco sectores: oleadas y nave capital','go')+v184Boton('data-m="#movil"','Conexión móvil','Escanea un código y tu móvil será el mando')+'</nav>';
  else if(v119Page==='ecosel')body=back+'<h2>Academia</h2><p class="lead">Las fases de Ecos, en el orden que quieras.</p><div class="v119Arc">'+V184_FASES.map((f,i)=>v184Boton('data-e="fase-'+i+'"',f[1],i>6?'Arena sin fin':'Fase '+(i+1)+(hechas[i]?' · Superada':''))).join('')+'</div>';
  else if(v119Page==='ecosaj')body=back+'<h2>Ajustes de Ecos</h2><h3>Dificultad</h3>'+v184Opciones('orion_ecos_dif','1',[['0','Fácil'],['1','Normal'],['2','Difícil']])+'<h3>Calidad de imagen</h3>'+v184Opciones('orion_ecos_cal','auto',[['auto','Automática'],['2','Alta'],['1','Media'],['0','Baja']])+'<p class="lead">Se guarda al tocar.</p>';
  else body=back+'<h2>Academia</h2><p class="lead">Practica cualquiera sin mover la campaña. La historia avanza desde la base Céfiro.</p><div class="v119Grid">'
