@@ -12,7 +12,8 @@ Publicado con GitHub Pages desde la rama `main`.
 
 Cinco sectores. En cada uno, un tower defense de tres oleadas y después su nave capital, en la misma pantalla y con el mismo dedo. El primero no acaba en una nave, sino en El Contraataque.
 
-- Torres: toca un hueco y elige Ráfaga (rápida), Cañón (rompe blindaje) o Freno (ralentiza). Toca una torre para mejorarla.
+- Torres: toca un hueco y elige Ráfaga (rápida), Cañón (rompe blindaje) o Freno (ralentiza). Toca una torre para mejorarla o para entrar en ella.
+- Dentro de la torreta: apuntas y disparas tú, con el ratón o deslizando el dedo. Los enemigos rompen la fila, te rodean y te atacan. Derriba sus proyectiles o levanta el escudo; si la torreta se queda sin aguante, se avería y sales. Encadenar derribos da más suministros, y el escudo de la élite cae a base de aciertos. Tecla E: entrar y salir.
 - Disparo de mando: mantén pulsada una torre y suelta cuando el anillo se ponga blanco. La Ráfaga alcanza a seis, el Cañón revienta una zona y el Freno congela; lo congelado sufre el doble con el Cañón.
 - Cadena de mando: tras un perfecto se enciende otra torre en dorado. Aciértala también y la cadena sube: ×2, ×3 y, a la cuarta, salva total con todas las torres.
 - Élite: una por sector (dos en los últimos). Protege a los que lleva alrededor y su escudo solo cae con un disparo perfecto.
@@ -25,5 +26,6 @@ Cinco sectores. En cada uno, un tower defense de tres oleadas y después su nave
 - Móvil: `mando/movil.html` por la misma dirección. El servidor solo escucha en el equipo; al móvil se llega por Tailscale.
 - Sin móvil se juega igual con el ratón (Espacio: escudo · W/S o flechas: virar · P: pausa) o en la web abierta en un móvil.
 - En la web, «Conectar el móvil» enseña un código QR: el móvil se enlaza directamente con el PC dentro de la misma wifi. El servicio público de PeerJS solo los presenta.
-- `torres.js` reglas de las oleadas · `sim.js` reglas de las naves capitales · `guerra.js` reglas del contraataque · `frente.js` su dibujo, gestos y botones · `mapa.js` dibujo y gestos comunes · `pc.js` pantalla grande y campaña · `movil.js` móvil · `duelo.js` vídeos · `enlace.js`, `directo.js`, `qr.js` y `servidor.mjs` conexión.
+- `torres.js` reglas de las oleadas · `sim.js` reglas de las naves capitales · `guerra.js` reglas del contraataque · `frente.js` su dibujo, gestos y botones · `mapa.js` dibujo y gestos comunes · `visor.js` la torreta por dentro · `pc.js` pantalla grande y campaña · `movil.js` móvil · `duelo.js` vídeos · `enlace.js`, `directo.js`, `qr.js` y `servidor.mjs` conexión.
+- Los caminos, la cabina y los cañones de la torreta se generaron en local con FLUX.2 klein 4B (Apache 2.0).
 - Pruebas: `node --test mando/` · equilibrio: `node mando/mide.mjs todo`.

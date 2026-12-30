@@ -1,6 +1,6 @@
 // El mapa de ataque: la nave enemiga, sus puntos, los avisos y los gestos. Lo usan igual la pantalla grande y el móvil.
 import { NAVES, CARGA, LINEA, sitio, tapada } from './sim.js';
-import { SECTORES, TORRES, MEDIDA, RADIO, AURA, sube$ } from './torres.js';
+import { SECTORES, TORRES, MEDIDA, RADIO, AURA, sube$, enRuta } from './torres.js';
 export const A = '../assets/', PI = Math.PI;
 export const carga = n => { const i = new Image(); i.src = A + n; return i; }, lista = i => i.complete && i.naturalWidth > 0;
 const calma = matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -26,7 +26,7 @@ export function busca(T, f, x, y) {
 export function maneja(c, ve, manda) {
   const dedos = new Map(), aqui = e => { const r = c.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   c.addEventListener('pointerdown', e => {
-    const F = ve(); if (!F || F.f.gu || e.button > 0) return; e.preventDefault(); const [x, y] = aqui(e), b = F.f.td ? buscaTorre(F.T, F.f, x, y, manda) : busca(F.T, F.f, x, y); if (F.f.td && !b) return; if (b?.id !== undefined) return manda({ t: 'toca', id: b.id });
+    const F = ve(); if (!F || F.f.gu || F.f.cab || e.button > 0) return; e.preventDefault(); const [x, y] = aqui(e), b = F.f.td ? buscaTorre(F.T, F.f, x, y, manda) : busca(F.T, F.f, x, y); if (F.f.td && !b) return; if (b?.id !== undefined) return manda({ t: 'toca', id: b.id });
     const d = { v: F.T.lee(x, y)[1], t: performance.now(), p: b ? b.p : null, ya: false }; dedos.set(e.pointerId, d); try { c.setPointerCapture(e.pointerId); } catch { /* el dedo ya no está */ }
     if (b) { if (!F.f.td || F.f.to[b.p]) manda({ t: 'carga', p: b.p }); } else if (F.f.a?.k === 'rayo') { d.ya = true; manda({ t: 'vira', l: d.v < 0 ? -1 : 1 }); }
   });
@@ -36,23 +36,24 @@ export function maneja(c, ve, manda) {
 }
 export const menu = { i: -1 }; // el hueco o la torre con las opciones abiertas en esta pantalla
 export function opciones(T, f) { // las torres que se pueden poner, o la mejora, en botones junto al hueco
-  const i = menu.i, S = SECTORES[f.n].huecos[i]; if (!f.td || !S) return []; const q = f.to[i], l = q ? [[Object.keys(TORRES)[q[0]], sube$(Object.keys(TORRES)[q[0]], q[1])]] : Object.entries(TORRES).map(([k, D]) => [k, D.coste]), r = Math.min(T.w, T.h) < 500 ? 36 : 44, [x, y] = T.pon(...S), paso = r * 2 + 16, medio = (l.length - 1) / 2 * paso, cx = Math.max(medio + r + 8, Math.min(T.w - medio - r - 8, x)), R = RADIO * T.s, arriba = y - R - r * 2 - 34 > 105;
-  return l.map(([k, coste], j) => ({ k, coste, mejora: !!q, x: cx + (j - (l.length - 1) / 2) * paso, y: arriba ? y - R - r - 32 : y + R + r + 14, r, puede: coste > 0 && f.o >= coste }));
+  const i = menu.i, S = SECTORES[f.n].huecos[i]; if (!f.td || !S) return []; const q = f.to[i], l = q ? [[Object.keys(TORRES)[q[0]], sube$(Object.keys(TORRES)[q[0]], q[1])], ['dentro', 0]] : Object.entries(TORRES).map(([k, D]) => [k, D.coste]), r = Math.min(T.w, T.h) < 500 ? 36 : 44, [x, y] = T.pon(...S), paso = r * 2 + 16, medio = (l.length - 1) / 2 * paso, cx = Math.max(medio + r + 8, Math.min(T.w - medio - r - 8, x)), R = RADIO * T.s, arriba = y - R - r * 2 - 34 > 105;
+  return l.map(([k, coste], j) => ({ k, coste, mejora: !!q && k !== 'dentro', dentro: k === 'dentro', x: cx + (j - (l.length - 1) / 2) * paso, y: arriba ? y - R - r - 32 : y + R + r + 14, r, puede: k === 'dentro' ? !q[5] : coste > 0 && f.o >= coste }));
 }
 function buscaTorre(T, f, x, y, manda) {
-  const o = opciones(T, f).find(o => Math.hypot(o.x - x, o.y - y) < o.r + 7); if (o) { if (o.puede) { manda(o.mejora ? { t: 'mejora', i: menu.i } : { t: 'pon', i: menu.i, k: o.k }); menu.i = -1; } return null; } menu.i = -1;
+  const o = opciones(T, f).find(o => Math.hypot(o.x - x, o.y - y) < o.r + 7); if (o) { if (o.puede) { manda(o.dentro ? { t: 'dentro', i: menu.i } : o.mejora ? { t: 'mejora', i: menu.i } : { t: 'pon', i: menu.i, k: o.k }); menu.i = -1; } return null; } menu.i = -1;
   const [u, v] = T.lee(x, y), min = 34 / T.s, k = f.b.filter(b => b[1] === 4).map(b => [Math.hypot(b[2] - u, b[3] - v), b[0]]).sort((a, b) => a[0] - b[0])[0]; if (k && k[0] < Math.max(80, min)) { manda({ t: 'toca', id: k[1] }); return null; }
   let p = null, d = Math.max(RADIO * 1.2, min); SECTORES[f.n].huecos.forEach(([a, b], i) => { const q = Math.hypot(a - u, b - v); if (q < d) { d = q; p = i; } }); if (p !== null) return { p };
   if (f.es2 > 0 && SECTORES[f.n].rutas.some(r => Math.hypot(PUERTA - u, r[0][1] - v) < 110)) manda({ t: 'ya' }); return null;
 }
-const PUERTA = -500;
+const PUERTA = -500; let sabe = false; // ya ha disparado desde dentro: no hace falta repetirle cómo
 function aviso(f, nuevo) {
   if (f.fa === 'hecha') return ['¡Sector limpio!', 'Tus torres se repliegan contigo', 'bien']; if (f.fa !== 'lucha') return null; if (f.at) return ['Sobrecarga', 'Has aguantado demasiado', 'mal'];
+  if (f.cab) return f.cab[5] < 35 ? ['¡Torreta dañada!', 'Levanta el escudo o sal', 'mal'] : !(sabe ||= f.cab[4] > 12) ? [matchMedia('(pointer:coarse)').matches ? 'Desliza el dedo' : 'Mueve la mira', 'Mantén pulsado para disparar'] : f.ba.some(b => b[3] < .3) ? ['¡Te disparan!', 'Derriba el proyectil o levanta el escudo', 'mal'] : f.es2 > 0 ? [`Oleada ${f.ol + 1} en ${Math.ceil(f.es2)} s`, 'Sal si quieres mejorar tus torres'] : null;
   if (menu.i >= 0) return f.to[menu.i] ? null : ['Elige torre', 'Ráfaga: rápida · Cañón: blindaje · Freno: frena']; if (f.es2 < 0) return ['Toca un hueco', 'Pon tu primera torre'];
   if (f.cd) return [f.cd[1] > 3 ? '¡Salva total!' : `¡Cadena ×${f.cd[1]}!`, 'Carga la torre dorada', 'bien'];
   if (f.b.some(b => b[1] === 4)) return ['¡Kamikaze!', 'Tócalo antes de que alcance una torre', 'mal']; if (f.b.some(b => b[2] > 640 && !b[5])) return ['¡Están llegando!', 'Levanta el escudo justo al llegar', 'mal'];
   if (f.b.some(b => b[5] > 1)) return ['¡Élite!', 'Rompe su escudo con un disparo perfecto', 'mal'];
-  if (nuevo && f.b.length > 2 && f.to.some(q => q && !q[4])) return ['Mantén pulsada una torre', 'Suelta en blanco: ese disparo lo das tú']; return f.es2 > 0 ? [`Oleada ${f.ol + 1} en ${Math.ceil(f.es2)} s`, f.ol ? 'Toca el portal para adelantarla: +20' : 'Prepara tus torres'] : null;
+  if (nuevo && f.b.length > 2 && f.to.some(q => q && !q[4])) return ['Toca una torre y entra', 'O mantenla pulsada y suelta en blanco']; return f.es2 > 0 ? [`Oleada ${f.ol + 1} en ${Math.ceil(f.es2)} s`, f.ol ? 'Toca el portal para adelantarla: +20' : 'Prepara tus torres'] : null;
 }
 // las barras y el aviso de arriba: los mismos en las dos pantallas
 let antesOro = 1e9;
@@ -102,7 +103,7 @@ export function pintaNave(g, T, f, t, { golpe = 0, du = 0, partida = 0 } = {}) {
   g.restore();
   for (const [, caza, u, v] of f.mi) { const [x, y] = T.pon(u, v), i = MISIL[caza], r = 46 * T.s; g.save(); g.translate(x, y); if (u > LINEA * .6) { g.fillStyle = 'rgba(255,60,40,.3)'; g.beginPath(); g.arc(0, 0, r * 1.5, 0, PI * 2); g.fill(); } g.rotate(caza ? T.ang + PI / 2 : T.ang + PI); if (lista(i)) caza ? g.drawImage(i, -r * 1.1, -r * 1.1, r * 2.2, r * 2.2) : g.drawImage(i, -r * 1.5, -r * .75, r * 3, r * 1.5); g.restore(); aro(g, x, y, Math.max(24, r * 1.4), ORO, 3, t * 3, t * 3 + 4.6); }
   if (f.a && f.a.k !== 'rayo') { const [u, v, r] = sitio(f.n, f.a.p), [x, y] = T.pon(u, v), k = f.a.r / f.a.d; aro(g, x, y, r * T.s * (1.25 + k * 1.9), f.a.k === 'canon' ? k < .3 ? ROJO : ORO : '#ff9a3d', f.a.k === 'canon' ? 6 : 3); }
-  f.tt?.forEach(([k, niv], i) => { const [x, y] = T.pon(...puesto(i, f.tt.length)); torre(g, k, niv, x, y, T.s * Math.min(1, 6 / f.tt.length), T.ang + PI); });
+  f.tt?.forEach(([k, niv], i) => { const [x, y] = T.pon(...puesto(i, f.tt.length)); torre(g, k, niv, x, y, T.s * .75 * Math.min(1, 6 / f.tt.length), T.ang + PI); });
   if (f.c) anillo(g, T, f, ...sitio(f.n, f.c.p));
 }
 export const puesto = (i, n) => [650, (i - (n - 1) / 2) * Math.min(135, 680 / n)]; // dónde se repliega cada torre contra la nave capital
@@ -113,7 +114,8 @@ export function anillo(g, T, f, u, v, r) { // tu carga: el anillo se llena, se p
 }
 
 /* ---------- las oleadas: portal, ruta, torres y enemigos ---------- */
-const PAD = carga('v169_td/pad.webp'), PORTAL = carga('v169_td/gate.webp'), CUERPO = [carga('v169_td/rafaga.webp'), carga('v169_td/canon.webp'), carga('v169_td/freno.webp')], BICHO = [['drone', 88], ['ace', 96], ['mina', 128], ['porta', 190], ['kami', 92]].map(([n, w]) => [carga(`v169_td/${n}.webp`), w]);
+const CHICA = .66; // las torres, a escala con los enemigos; el hueco sigue siendo igual de grande para el dedo
+const RUTA = carga('mando_art/ruta.webp'), NUDO = carga('mando_art/ruta-nudo.webp'), PAD = carga('v169_td/pad.webp'), PORTAL = carga('v169_td/gate.webp'), CUERPO = [carga('v169_td/rafaga.webp'), carga('v169_td/canon.webp'), carga('v169_td/freno.webp')], BICHO = [['drone', 88], ['ace', 96], ['mina', 128], ['porta', 190], ['kami', 92]].map(([n, w]) => [carga(`v169_td/${n}.webp`), w]);
 const ELITE = ['turrets', 'hangar', 'core', 'turrets', 'core'].map(n => carga(`v169_td/boss-${n}.webp`)), dibujo = (k, n) => k === 5 ? [ELITE[n], 215] : BICHO[k]; // una élite por sector
 const giro = new Map(); // hacia dónde mira cada cosa, recordado entre cuadros
 const gira = (k, a) => { const b = giro.get(k) ?? a, d = Math.atan2(Math.sin(a - b), Math.cos(a - b)), r = b + d * .22; giro.set(k, r); return r; };
@@ -121,11 +123,28 @@ export function torre(g, k, niv, x, y, s, an) {
   const i = CUERPO[k], w = (k === 2 ? 158 : 205) * s * (1 + .07 * (niv - 1)); g.save(); g.translate(x, y); g.rotate(an); if (lista(i)) g.drawImage(i, -w * (k === 2 ? .5 : .333), -w / 2, w, w); g.restore();
   g.fillStyle = ORO; for (let j = 0; j < niv - 1; j++) { g.beginPath(); g.arc(x + (j - (niv - 2) / 2) * 24 * s, y + 66 * s, 8 * s, 0, PI * 2); g.fill(); }
 }
+const BRASA = document.createElement('canvas'); { BRASA.width = BRASA.height = 64; const g = BRASA.getContext('2d'), q = g.createRadialGradient(32, 32, 4, 32, 32, 32); q.addColorStop(0, 'rgba(255,96,70,.62)'); q.addColorStop(1, 'rgba(255,60,40,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); }
+const ANCHO = 116; let calle = null; // los caminos se pintan una vez por tamaño y sector, con piezas dibujadas: tramos y nudos en los giros
+function camino(T, n) {
+  const k = [n, T.w, T.h, T.s, T.cx, T.cy].join(); if (calle?.k === k) return calle.c; if (!lista(RUTA) || !lista(NUDO)) return null;
+  const c = document.createElement('canvas'), d = Math.min(2, devicePixelRatio || 1), s = T.s, an = ANCHO * s, la = an * RUTA.naturalWidth / RUTA.naturalHeight; c.width = T.w * d; c.height = T.h * d; const g = c.getContext('2d'); g.scale(d, d);
+  const R = SECTORES[n].rutas.map(r => r.map(p => T.pon(...p))), nudos = new Map();
+  g.lineJoin = 'round'; for (const [w, col] of [[an * 1.5, 'rgba(70,150,255,.05)'], [an * 1.3, 'rgba(70,150,255,.09)']]) { g.strokeStyle = col; g.lineWidth = w; for (const r of R) { g.beginPath(); for (const p of r) g.lineTo(...p); g.stroke(); } }
+  g.shadowColor = '#000c'; g.shadowBlur = 16 * s * d; g.shadowOffsetY = 12 * s * d; g.strokeStyle = '#050813'; g.lineWidth = an * .96; for (const r of R) { g.beginPath(); for (const p of r) g.lineTo(...p); g.stroke(); } g.shadowColor = 'transparent';
+  for (const r of R) r.slice(1).forEach(([x, y], i) => { const [a, b] = r[i], l = Math.hypot(x - a, y - b); g.save(); g.translate(a, b); g.rotate(Math.atan2(y - b, x - a)); for (let q = 0, o = (i * .37 % 1) * la; q < l;) { const t = Math.min(la - o, l - q), z = RUTA.naturalWidth / la; g.drawImage(RUTA, o * z, 0, t * z, RUTA.naturalHeight, q, -an / 2, t + .6, an); q += t; o = 0; } g.restore(); if (i) nudos.set([a, b].map(Math.round).join(), [a, b]); });
+  const tr = SECTORES[n].rutas.flatMap(r => r.slice(1).map((p, i) => [r[i], p])); for (const [[a, b], [c1, d1]] of tr) for (const [[e, f], [h, i]] of tr) if (b === d1 && e === h && (e - a) * (e - c1) < 0 && (b - f) * (b - i) < 0) { const p = T.pon(e, b); nudos.set(p.map(Math.round).join(), p); } // y donde dos caminos se cruzan
+  for (const [x, y] of nudos.values()) g.drawImage(NUDO, x - an * .62, y - an * .62, an * 1.24, an * 1.24);
+  const alto = RUTA.naturalHeight, abre = (x, y, a) => { g.save(); g.translate(x, y); g.rotate(a); g.drawImage(RUTA, 60, alto * .13, alto * .3, alto * .74, an * .4, -an * .37, an * .3, an * .74); g.restore(); }; // la calzada entra en el nudo sin barandilla
+  for (const [x, y] of nudos.values()) for (const [p, q] of tr) { const [a, b] = T.pon(...p), [c1, d1] = T.pon(...q), l = Math.hypot(c1 - a, d1 - b), en = ((x - a) * (c1 - a) + (y - b) * (d1 - b)) / l, fuera = Math.abs((x - a) * (d1 - b) - (y - b) * (c1 - a)) / l, h = Math.atan2(d1 - b, c1 - a); if (fuera > 2) continue; if (en > -2 && en < l - 2) abre(x, y, h); if (en > 2 && en < l + 2) abre(x, y, h + PI); }
+  calle = { k, c }; return c;
+}
+function flechas(g, T, n, t) { // por dónde vienen: balizas que corren por el suelo
+  const s = T.s; g.globalCompositeOperation = 'lighter'; g.lineWidth = 6 * s; g.lineCap = g.lineJoin = 'round'; SECTORES[n].rutas.forEach((r, i) => { const L = SECTORES[n].largo[i]; for (let d = t * 120 % 230; d < L - 20; d += 230) { const [x, y] = T.pon(...enRuta(n, i, d)), [a, b] = T.pon(...enRuta(n, i, d + 14)), q = Math.atan2(b - y, a - x); g.strokeStyle = 'rgba(255,120,80,.42)'; g.save(); g.translate(x, y); g.rotate(q); g.beginPath(); for (const o of [0, 22]) { g.moveTo((o - 8) * s, -15 * s); g.lineTo((o + 6) * s, 0); g.lineTo((o - 8) * s, 15 * s); } g.stroke(); g.restore(); } }); g.globalCompositeOperation = 'source-over';
+}
 export function pintaCampo(g, T, f, t, fx) {
-  const S = SECTORES[f.n], s = T.s, R = RADIO * s, late = .5 + .5 * Math.sin(t * 6); if (f.t < .2) giro.clear(); g.lineCap = g.lineJoin = 'round';
+  const S = SECTORES[f.n], s = T.s, R = RADIO * s * CHICA, late = .5 + .5 * Math.sin(t * 6); if (f.t < .2) giro.clear(); g.lineCap = g.lineJoin = 'round';
   const [ax, ay] = T.pon(LINEA, -900), [bx, by] = T.pon(LINEA, 900); g.strokeStyle = f.es ? '#bff1ff' : 'rgba(87,217,255,.55)'; g.lineWidth = f.es ? 12 : 4; g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
-  for (const [an, col] of [[108, 'rgba(120,205,255,.34)'], [98, '#25497a']]) for (const r of S.rutas) { g.strokeStyle = col; g.lineWidth = an * s; g.beginPath(); for (const p of r) g.lineTo(...T.pon(...p)); g.stroke(); }
-  g.strokeStyle = 'rgba(255,110,80,.6)'; g.lineWidth = 7 * s; g.setLineDash([26 * s, 40 * s]); g.lineDashOffset = -t * 60 * s; for (const r of S.rutas) { g.beginPath(); for (const p of r) g.lineTo(...T.pon(...p)); g.stroke(); } g.setLineDash([]);
+  const suelo = camino(T, f.n); if (suelo) g.drawImage(suelo, 0, 0, T.w, T.h); flechas(g, T, f.n, t);
   for (const r of S.rutas) { const [x, y] = T.pon(PUERTA, r[0][1]), w = 105 * s; g.save(); g.translate(x, y); g.rotate(t * .4); if (lista(PORTAL)) g.drawImage(PORTAL, -w, -w, w * 2, w * 2); g.restore(); if (f.es2 > 0) aro(g, x, y, w * 1.08, ORO, 5 + late * 3, -PI / 2, -PI / 2 + PI * 2 * Math.min(1, f.es2 / 7)); }
   const vivo = new Map(f.b.map(b => [b[0], b])); S.huecos.forEach(([u, v], i) => {
     const [x, y] = T.pon(u, v), q = f.to[i]; if (lista(PAD)) { g.globalAlpha = q ? 1 : .85; g.drawImage(PAD, x - R * 1.15, y - R * 1.15, R * 2.3, R * 2.3); g.globalAlpha = 1; }
@@ -133,17 +152,18 @@ export function pintaCampo(g, T, f, t, fx) {
     const [k, niv, obj, tiro, frio, rota] = q, D = Object.values(TORRES)[k], b = vivo.get(obj), al = D.al * (1 + .1 * (niv - 1)) * s; if (k === 2 && !rota) { g.fillStyle = `rgba(170,120,255,${.07 + late * .05})`; g.beginPath(); g.arc(x, y, al, 0, PI * 2); g.fill(); } if (menu.i === i || f.c?.p === i) { g.fillStyle = 'rgba(87,217,255,.08)'; g.beginPath(); g.arc(x, y, al, 0, PI * 2); g.fill(); aro(g, x, y, al, '#57d9ff88', 2); }
     let an = giro.get('t' + i) ?? -PI / 2; if (k === 2) an = t * .8; else if (b) { const [ox, oy] = T.pon(b[2], b[3]); an = gira('t' + i, Math.atan2(oy - y, ox - x)); if (tiro) { const m = R * 1.55, X = x + Math.cos(an) * m, Y = y + Math.sin(an) * m; g.globalCompositeOperation = 'lighter'; g.strokeStyle = k ? '#ffb45c' : '#8fe6ff'; g.lineWidth = Math.max(2, (k ? 15 : 7) * s); g.beginPath(); g.moveTo(X, Y); g.lineTo(ox, oy); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(X, Y, (k ? 24 : 13) * s, 0, PI * 2); g.fill(); g.globalCompositeOperation = 'source-over'; if (k && !giro.get('d' + i)) fx.push({ k: 'bum', u: b[2], v: b[3], t: 0, tam: 80 }); } } giro.set('d' + i, tiro);
     if (f.cd?.[0] === i && f.c?.p !== i) { const [dx, dy] = T.pon(...S.huecos[f.cd[3]]); g.globalCompositeOperation = 'lighter'; g.strokeStyle = 'rgba(255,215,106,.55)'; g.lineWidth = 9 * s; g.setLineDash([22 * s, 16 * s]); g.lineDashOffset = -t * 260 * s; g.beginPath(); g.moveTo(dx, dy); g.lineTo(x, y); g.stroke(); g.setLineDash([]); const q = g.createRadialGradient(x, y, R * .3, x, y, R * 2.2); q.addColorStop(0, 'rgba(255,215,106,.75)'); q.addColorStop(1, 'rgba(255,160,40,0)'); g.fillStyle = q; g.fillRect(x - R * 2.2, y - R * 2.2, R * 4.4, R * 4.4); g.globalCompositeOperation = 'source-over'; aro(g, x, y, R * 1.6, ORO, 7, -PI / 2, -PI / 2 + PI * 2 * f.cd[2]); }
-    if (rota) g.globalAlpha = .4; torre(g, k, niv, x, y, s, an); g.globalAlpha = 1; if (rota) return texto(g, 'Averiada', x, y + 6, 15, ROJO); aro(g, x, y, R * 1.12, '#050813aa', 6); aro(g, x, y, R * 1.12, frio ? '#4b6b99' : '#dff7ff', frio ? 4 : 3 + late * 2, -PI / 2, -PI / 2 + PI * 2 * (1 - frio));
+    if (rota) g.globalAlpha = .4; torre(g, k, niv, x, y, s * CHICA, an); g.globalAlpha = 1; if (rota) return texto(g, 'Averiada', x, y + 6, 15, ROJO); aro(g, x, y, R * 1.12, '#050813aa', 6); aro(g, x, y, R * 1.12, frio ? '#4b6b99' : '#dff7ff', frio ? 4 : 3 + late * 2, -PI / 2, -PI / 2 + PI * 2 * (1 - frio));
   });
   for (const [, k, u, v, , e] of f.b) if (k === 5 && e > 1) { const [x, y] = T.pon(u, v), q = g.createRadialGradient(x, y, AURA * s * .4, x, y, AURA * s); q.addColorStop(0, 'rgba(255,70,60,.05)'); q.addColorStop(1, `rgba(255,70,60,${.2 + late * .12})`); g.fillStyle = q; g.beginPath(); g.arc(x, y, AURA * s, 0, PI * 2); g.fill(); aro(g, x, y, AURA * s, '#ff8a7a', 3); }
   for (const [id, k, u, v, vida, est] of f.b) {
     const hielo = est & 1, [x, y] = T.pon(u, v), [i, w0] = dibujo(k, f.n), w = w0 * s, a = giro.get('p' + id); let an = giro.get(id) ?? T.ang + PI / 2; if (a && (a[0] !== u || a[1] !== v)) { const [px, py] = T.pon(...a); an = gira(id, Math.atan2(y - py, x - px) + PI / 2); } giro.set('p' + id, [u, v]);
     const h = giro.get('h' + id) || [vida, -1]; if (vida < h[0]) h[1] = t; h[0] = vida; giro.set('h' + id, h);
+    g.globalCompositeOperation = 'lighter'; g.drawImage(BRASA, x - w * .8, y - w * .8, w * 1.6, w * 1.6); g.globalCompositeOperation = 'source-over'; // resplandor: son naves oscuras sobre calzada oscura
     g.save(); g.translate(x, y); g.rotate(an + (k === 5 ? PI : 0)); if (lista(i)) { g.drawImage(i, -w / 2, -w / 2, w, w); if (t - h[1] < .07) { g.globalCompositeOperation = 'lighter'; g.drawImage(i, -w / 2, -w / 2, w, w); g.drawImage(i, -w / 2, -w / 2, w, w); g.globalCompositeOperation = 'source-over'; } } g.restore(); if (est > 1) { aro(g, x, y, w * .56, '#ff5a4d', 9); aro(g, x, y, w * .56, '#ffe3dc', 3); } if (hielo) { g.fillStyle = 'rgba(130,215,255,.45)'; g.beginPath(); g.arc(x, y, w * .5, 0, PI * 2); g.fill(); aro(g, x, y, w * .5, '#dff7ff', 2); }
     if (k === 4) aro(g, x, y, Math.max(24, w * .7), ORO, 4, t * 4, t * 4 + 4.6); else if (vida < 1) { g.fillStyle = '#050813cc'; g.fillRect(x - w * .4, y - w * .62, w * .8, 5); g.fillStyle = vida < .4 ? ROJO : VERDE; g.fillRect(x - w * .4, y - w * .62, w * .8 * vida, 5); }
   }
-  if (f.c) anillo(g, T, f, ...S.huecos[f.c.p], RADIO);
-  for (const o of opciones(T, f)) { const D = TORRES[o.k], k = Object.keys(TORRES).indexOf(o.k); g.globalAlpha = o.puede ? 1 : .55; g.fillStyle = '#142346'; g.beginPath(); g.arc(o.x, o.y, o.r, 0, PI * 2); g.fill(); aro(g, o.x, o.y, o.r, o.puede ? VERDE : '#7c8aa8', 4); if (o.mejora) texto(g, o.coste ? '▲' : '★', o.x, o.y + 3, o.r * .8, ORO); else torre(g, k, 1, o.x - (k === 2 ? 0 : o.r * .22), o.y - o.r * .15, o.r / 118, 0); texto(g, o.coste ? '◆' + o.coste : 'Máx.', o.x, o.y + o.r * .78, 17, o.puede ? ORO : '#ff8a7a'); texto(g, o.mejora ? 'Mejorar' : D.n, o.x, o.y + o.r + 19, 16, '#fff'); g.globalAlpha = 1; }
+  if (f.c) anillo(g, T, f, ...S.huecos[f.c.p], RADIO * CHICA);
+  for (const o of opciones(T, f)) { const D = TORRES[o.k], k = Object.keys(TORRES).indexOf(o.k); g.globalAlpha = o.puede ? 1 : .55; g.fillStyle = o.dentro ? '#8c2a1c' : '#142346'; g.beginPath(); g.arc(o.x, o.y, o.r, 0, PI * 2); g.fill(); aro(g, o.x, o.y, o.r, o.puede ? VERDE : '#7c8aa8', 4); if (o.dentro) { const q = o.r * .42; aro(g, o.x, o.y, q, '#fff', 3); g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); for (let a = 0; a < 6; a += PI / 2) { g.moveTo(o.x + Math.cos(a) * q * .55, o.y + Math.sin(a) * q * .55); g.lineTo(o.x + Math.cos(a) * q * 1.4, o.y + Math.sin(a) * q * 1.4); } g.stroke(); } else if (o.mejora) texto(g, o.coste ? '▲' : '★', o.x, o.y + 3, o.r * .8, ORO); else torre(g, k, 1, o.x - (k === 2 ? 0 : o.r * .22), o.y - o.r * .15, o.r / 118, 0); if (!o.dentro) texto(g, o.coste ? '◆' + o.coste : 'Máx.', o.x, o.y + o.r * .78, 17, o.puede ? ORO : '#ff8a7a'); texto(g, o.dentro ? 'Entrar' : o.mejora ? 'Mejorar' : D.n, o.x, o.y + o.r + 19, 16, '#fff'); g.globalAlpha = 1; }
 }
 
 /* ---------- efectos: explosiones, salvas y letras ---------- */
@@ -176,7 +196,7 @@ export function pintaFx(g, T, fx, dt) {
     else if (x.k === 'salva') { const k = t / x.dura; if (k > 1) { fuera(); continue; } const [a, b] = T.pon(x.bu, x.bv), [c, d] = T.pon(x.u + x.su, x.v + x.sv); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; for (const [an, col] of [[26, 'rgba(40,140,255,.35)'], [11, 'rgba(110,220,255,.8)'], [4, '#fff']]) { g.globalAlpha = 1 - k * k; g.strokeStyle = col; g.lineWidth = Math.max(1, an * x.an * T.s); g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); } g.globalAlpha = 1; g.globalCompositeOperation = 'source-over'; }
     else if (x.k === 'bala') { if (t > x.dura) { fuera(); continue; } g.fillStyle = `rgba(255,70,50,${.4 * (1 - t / x.dura)})`; g.fillRect(0, 0, T.w, T.h); }
     else if (x.k === 'rayo') { const k = t / x.dura; if (k > 1) { fuera(); continue; } g.save(); g.translate(T.cx, T.cy); g.rotate(T.ang); g.scale(T.s, T.s); g.globalCompositeOperation = 'lighter'; const an = Math.sin(k * PI); for (const [w, col] of [[430, 'rgba(255,40,30,.4)'], [280, 'rgba(255,90,60,.6)'], [110, '#fff']]) { g.fillStyle = col; g.beginPath(); g.moveTo(x.u, x.v - 20 * an); g.lineTo(2400, x.l * 330 - w * an); g.lineTo(2400, x.l * 330 + w * an); g.lineTo(x.u, x.v + 20 * an); g.fill(); } g.restore(); }
-    else if (x.k === 'trozo') { const k = t / x.dura, [i, w0] = dibujo(x.b, x.n); if (k > 1) { fuera(); continue; } if (!lista(i)) continue; const a = i.naturalWidth / 2, b = i.naturalHeight / 2, w = w0 * T.s * .5, e = 1 - (1 - k) ** 2; g.save(); g.globalAlpha = Math.min(1, (1 - k) * 2); g.translate(X + x.x * T.s * e * 1.4, Y + x.y * T.s * e * 1.4); g.rotate(x.a + x.w * e); g.drawImage(i, x.q % 2 * a, (x.q >> 1) * b, a, b, -w / 2, -w / 2, w, w); g.restore(); }
+    else if (x.k === 'trozo') { const k = t / x.dura, [i, w0] = x.cara ? [x.cara, x.g * 90] : dibujo(x.b, x.n); if (k > 1) { fuera(); continue; } if (!lista(i)) continue; const a = i.naturalWidth / 2, b = i.naturalHeight / 2, w = w0 * T.s * .5, e = 1 - (1 - k) ** 2; g.save(); g.globalAlpha = Math.min(1, (1 - k) * 2); g.translate(X + x.x * T.s * e * 1.4, Y + x.y * T.s * e * 1.4); g.rotate(x.a + x.w * e); g.drawImage(i, x.q % 2 * a, (x.q >> 1) * b, a, b, -w / 2, -w / 2, w, w); g.restore(); }
     else if (x.k === 'oro') { const k = t / x.dura; if (k > 1) { fuera(); continue; } const e = k * k; g.globalAlpha = .95; g.fillStyle = ORO; const r = (T.pie ? 7 : 9) * x.g, px = X + (T.w / 2 - X) * e, py = Y + (22 - Y) * e - Math.sin(k * PI) * 30; g.beginPath(); g.moveTo(px, py - r); g.lineTo(px + r, py); g.lineTo(px, py + r); g.lineTo(px - r, py); g.fill(); g.globalAlpha = 1; }
     else if (x.k === 'letra') { const k = t / x.dura; if (k > 1 || !x.txt) { fuera(); continue; } const e = Math.min(1, t / .1), mw = Math.min(T.w / 2, (T.pie ? 30 : 42) * x.tam * x.txt.length * .3); texto(g, x.txt, Math.min(T.w - mw, Math.max(mw, X)), Math.max(80, Y - (T.pie ? 40 : 60) - t * 40), (T.pie ? 30 : 42) * x.tam * (1.6 - e * .6), x.col, Math.min(1, (1 - k) * 3)); }
   }
