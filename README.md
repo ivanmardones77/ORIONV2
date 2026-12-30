@@ -13,7 +13,8 @@ Publicado con GitHub Pages desde la rama `main`.
 Cinco sectores. En cada uno, un tower defense de tres oleadas y después su nave capital, en la misma pantalla y con el mismo dedo. El primero no acaba en una nave, sino en El Contraataque.
 
 - Torres: toca un hueco y elige Ráfaga (rápida), Cañón (rompe blindaje) o Freno (ralentiza). Toca una torre para mejorarla o para entrar en ella.
-- Dentro de la torreta: apuntas y disparas tú, con el ratón o deslizando el dedo. Los enemigos rompen la fila, te rodean y te atacan. Derriba sus proyectiles o levanta el escudo; si la torreta se queda sin aguante, se avería y sales. Encadenar derribos da más suministros, y el escudo de la élite cae a base de aciertos. Tecla E: entrar y salir.
+- Dentro de la torreta: cada derribo la carga. Cuando está lista entras seis segundos y apuntas tú, con el ratón o deslizando el dedo; después la oleada sigue con tus torres. Tecla E: entrar y salir.
+- Última resistencia: una vez por sector, el golpe que hundiría tu flota te mete en tu mejor torreta contra una horda. Aguanta 28 segundos y la flota se salva; si cae la torreta, se pierde el sector.
 - Disparo de mando: mantén pulsada una torre y suelta cuando el anillo se ponga blanco. La Ráfaga alcanza a seis, el Cañón revienta una zona y el Freno congela; lo congelado sufre el doble con el Cañón.
 - Cadena de mando: tras un perfecto se enciende otra torre en dorado. Aciértala también y la cadena sube: ×2, ×3 y, a la cuarta, salva total con todas las torres.
 - Élite: una por sector (dos en los últimos). Protege a los que lleva alrededor y su escudo solo cae con un disparo perfecto.
