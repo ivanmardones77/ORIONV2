@@ -36,7 +36,7 @@ export function enRuta(n, i, d) { let q = d; for (const [a, b] of tramos(SECTORE
 // cad: segundos entre disparos · dano: por disparo · zona: radio del golpe · abre: lo que quita al escudo de la élite · emp: cuánto echa atrás
 export const MANUAL = { rafaga: { cad: .1, dano: 17, abre: .035, emp: 5 }, canon: { cad: .85, dano: 52, zona: .24, abre: .34, emp: 60 }, freno: { cad: .1, dano: 7, zona: .2, abre: .03, emp: 0 } };
 // TURNO: segundos que dura entrar en una torreta cargada · ULTIMA: segundos que hay que aguantar cuando la flota va a caer
-export const TURNO = 6, ULTIMA = 28;
+export const TURNO = 6, ULTIMA = 20;
 export const tam = z => .4 / (.4 + Math.max(0, z)), CALMA = .62; // CALMA: lo que tardan de más en llegar por ir a por ti
 const GORDO = { dron: .4, caza: .5, mina: .5, porta: 1.05, kami: .48, elite: .85 }, seno = Math.sin;
 const VUELA = { // a: segundos volando · s: su semilla. Devuelve [x, y, cuánto se te echa encima]
@@ -57,7 +57,7 @@ const sal = (m, k) => { if (!m.man) return; m.man = null; m.balas = []; for (con
 function dispara(m, c, T) { // lo que hay bajo la mira. Los márgenes son generosos: se apunta con un dedo
   const D = MANUAL[T.k], d = D.dano * NIVEL[T.niv - 1] * (1 + .2 * cuantos(m, 'fragatas')), lejos = (x, y) => Math.hypot((x - c.x) * c.e, y - c.y); c.n++;
   m.balas = m.balas.filter(q => { const [x, y, z] = vaBala(q); if (lejos(x, y) > .09 + .16 * tam(z) + (D.zona || 0) * .6) return true; ev(m, 'tirada', { x: r2(x), y: r2(y), z: r2(z) }); return false; });
-  let l = vivos(m).map(b => { const [x, y, , r] = vuelo(m, b); return [b, lejos(x, y) - r * 1.15 - .05]; }).filter(q => q[1] < (D.zona || 0)).sort((a, b) => a[1] - b[1]); if (!D.zona) l = l.slice(0, 1);
+  let l = vivos(m).map(b => { const [x, y, , r] = vuelo(m, b); return [b, lejos(x, y) - r * 1.2 - .12]; }).filter(q => q[1] < (D.zona || 0)).sort((a, b) => a[1] - b[1]); if (!D.zona) l = l.slice(0, 1);
   for (const [b] of l) {
     if (b.esc && (b.esc -= D.abre) > 0) continue; const roto = b.esc; if (T.k === 'freno') b.hielo = Math.min(1.2, b.hielo + (c.fin ? .06 : .2)); else if (T.k === 'canon' && !BICHOS[b.k].blin) b.av = 0; // el cañón le corta el disparo a los ligeros
     golpea(m, b, d, T.k === 'canon' ? 'canon' : 'mano', roto !== 0); empuja(b, D.emp); if (b.vida <= 0) { c.co++; c.coT = 2.2; if (!c.fin) m.oro += Math.min(5, c.co - 1); }
@@ -66,11 +66,11 @@ function dispara(m, c, T) { // lo que hay bajo la mira. Los márgenes son genero
 function cabina(m, dt) {
   const c = m.man, T = m.torres[c.i]; if ((c.q -= dt) <= 0 && !c.fin) return sal(m, 'tiempo'); c.t -= dt; if ((c.coT -= dt) <= 0) c.co = 0; if (c.f && !m.alto && c.t <= 0) { c.t = MANUAL[T.k].cad * (c.fin ? .65 : 1); dispara(m, c, T); }
   if ((c.ata -= dt) <= 0) { // atacan por turnos, para que siempre dé tiempo a responder
-    const l = vivos(m).filter(b => b.k !== 'kami' && b.k !== 'mina' && !b.av && !(b.hielo > 0) && b.w > .8 && vuelo(m, b)[2] > .06 && b.queda / SECTORES[m.n].largo[b.r] < .9); c.ata = [1.9, 1.25, .85][m.dif] * (.7 + azar(m) * .6); if (l.length) l[azar(m) * l.length | 0].av = .6;
+    const l = vivos(m).filter(b => b.k !== 'kami' && b.k !== 'mina' && !b.av && !(b.hielo > 0) && b.w > .8 && vuelo(m, b)[2] > .06 && b.queda / SECTORES[m.n].largo[b.r] < .9); c.ata = [2.4, 1.7, 1.1][m.dif] * (.7 + azar(m) * .6); if (l.length) l[azar(m) * l.length | 0].av = .6;
   }
   for (const b of vivos(m)) if (b.av > 0) { if (b.hielo > 0) b.av = 0; else if ((b.av = Math.max(0, b.av - dt)) === 0) { const [x, y, z] = vuelo(m, b); for (const a of b.k === 'elite' || b.k === 'porta' ? [-.35, 0, .35] : [0]) m.balas.push({ id: m.id++, de: b.id, x, y, z, a, t: [1.9, 1.5, 1.2][m.dif], d: [1.9, 1.5, 1.2][m.dif] }); ev(m, 'tira'); } }
   for (const q of m.balas) if ((q.t -= dt) <= 0) {
-    if (!m.alto) { herida(m, 16); if (!m.man) return; } else if (m.altoT <= JUSTO) { const b = m.bichos.find(b => b.id === q.de && b.vida > 0); ev(m, 'devuelta'); sube(m); if (b) { b.esc = 0; golpea(m, b, 160, 'mano', true); } } else { gasta(m, 9); ev(m, 'para'); }
+    if (!m.alto) { herida(m, m.man.fin ? [5, 8, 10][m.dif] : 12); if (!m.man) return; } else if (m.altoT <= JUSTO) { const b = m.bichos.find(b => b.id === q.de && b.vida > 0); ev(m, 'devuelta'); sube(m); if (b) { b.esc = 0; golpea(m, b, 160, 'mano', true); } } else { gasta(m, 9); ev(m, 'para'); }
   }
   m.balas = m.balas.filter(q => q.t > 0);
 }
@@ -78,7 +78,7 @@ function herida(m, d) { const c = m.man; c.vida -= d; c.co = 0; ev(m, 'cabina', 
 
 // la última resistencia: una vez por sector, el golpe que hundiría la flota te mete en tu mejor torreta contra una horda. Aguantar la salva; caer es la derrota
 const HORDA = { dron: 7, caza: 6, mina: 9, porta: 13, kami: 4.5 }; // segundos que tarda cada uno en llegar hasta ti
-const APRIETA = { rafaga: [.185, .55], canon: [.12, 1.3], freno: [.13, 1.9] }; // con cada torreta: segundos entre enemigos y cuánta vida traen
+const APRIETA = { rafaga: [.2, .4], canon: [.16, .6], freno: [.14, .9] }; // con cada torreta: segundos entre enemigos y cuánta vida traen
 function ultima(m) {
   const i = m.torres.flatMap((T, i) => T ? [i] : []).sort((a, b) => (m.torres[a].k === 'freno') - (m.torres[b].k === 'freno') || m.torres[b].niv - m.torres[a].niv)[0]; if (m.epica || i === undefined) return false;
   m.epica = true; m.vida = 1; m.bichos = []; m.cola = []; m.balas = []; m.carga = m.cad = null; m.alto = false; m.escudo = tope(m); m.torres[i].rota = 0; m.man = { i, x: 0, y: 0, e: 1, f: false, t: 0, n: 0, vida: 100, co: 0, coT: 0, ata: 3, q: ULTIMA, fin: true, sig: 1.4 }; ev(m, 'entra', { i, fin: 1 }); return true;
@@ -92,7 +92,7 @@ function horda(m, dt) {
   }
   for (const b of m.bichos) {
     if (!(b.vida > 0)) continue; if (b.hielo > 0) { b.hielo -= dt; continue; } b.w += dt; b.queda = Math.min(L, b.queda + b.emp) - L / b.tarda * dt; b.emp = 0;
-    if (b.queda <= 0) { b.vida = 0; if (m.alto) { gasta(m, 9); ev(m, 'para'); } else { herida(m, b.k === 'dron' || b.k === 'caza' ? 7 : 16); if (!m.man) return; } }
+    if (b.queda <= 0) { b.vida = 0; if (m.alto) { gasta(m, 9); ev(m, 'para'); } else { herida(m, (b.k === 'dron' || b.k === 'caza' ? 5 : 10) * [.5, .75, 1][m.dif]); if (!m.man) return; } }
   }
   m.bichos = vivos(m);
 }
@@ -125,7 +125,7 @@ function descarga(m, p, F, perfecto, n, salva) {
   ev(m, 'mando', { p, tipo: T.k, perfecto, n, salva, f: r2(F), l: l.map(b => [Math.round(b.u), Math.round(b.v)]), en, u, v });
 }
 const lanza = m => { if (m.ola >= SECTORES[m.n].olas.length) return; m.cola = SECTORES[m.n].olas[m.ola++].flatMap(([k, c, g, t0]) => Array.from({ length: c }, (_, i) => ({ k, t: t0 + i * g, r: i % SECTORES[m.n].rutas.length }))); m.espera = 0; m.tanda = m.cola.length; ev(m, 'ola', { n: m.ola }); };
-function sale(m, k, r, d = 0) { const [u, v] = enRuta(m.n, r, d), vida = BICHOS[k].vida * SECTORES[m.n].vida * (.5 + .48 * m.ola) * DIF[m.dif].vida, b = { id: m.id++, k, r, d, u, v, vida, max: vida, hielo: 0, lento: 1, queda: SECTORES[m.n].largo[r] - d, sale: 4, a: null, emp: 0, esc: k === 'elite' ? 1 : 0 }; if (k === 'kami') { const l = m.torres.flatMap((t, i) => t ? [i] : []); if (!l.length) return; b.a = l[azar(m) * l.length | 0]; } m.bichos.push(b); return b; }
+function sale(m, k, r, d = 0) { const [u, v] = enRuta(m.n, r, d), vida = BICHOS[k].vida * SECTORES[m.n].vida * (.5 + [.15, .22, .3][m.dif] * m.ola) * DIF[m.dif].vida, b = { id: m.id++, k, r, d, u, v, vida, max: vida, hielo: 0, lento: 1, queda: SECTORES[m.n].largo[r] - d, sale: 4, a: null, emp: 0, esc: k === 'elite' ? 1 : 0 }; if (k === 'kami') { const l = m.torres.flatMap((t, i) => t ? [i] : []); if (!l.length) return; b.a = l[azar(m) * l.length | 0]; } m.bichos.push(b); return b; }
 
 // dentro {i} · fuera · mira {x,y,e,f}: dónde apuntas, cuánto más ancha que alta es tu pantalla y si disparas
 // órdenes: pon {i,k} · mejora {i} · ya (adelanta la oleada) · carga {p} · fuego {q} · suelta · toca {id} · escudo {v}

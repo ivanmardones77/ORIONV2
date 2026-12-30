@@ -13,7 +13,7 @@ const red = enlace('movil', recibe, r => { if (r.corte) pc = false; else if ('pc
 const lista = q => q && !q[4] && !q[5]; // torre que puede disparar ya
 const manda = o => { // lo que se nota en la mano, sin esperar a la red
   if (o.t === 'mira') return red.manda(o); if (o.t === 'dentro' || o.t === 'fuera') { mano = null; vibra([30, 30, 60]); return red.manda(o); }
-  if (F?.gu) { if (o.t === 'carga') { mano = { u: o.u, v: o.v, s: o.s, t: performance.now() }; vibra(o.s ? [30, 30, 30] : 15); } else if (o.t === 'fuego') { if (mano) vibra(o.q > 1.05 ? [70, 30, 120] : 45); mano = null; } else if (o.t === 'suelta') mano = null; else if (o.t === 'flecha') vibra([25, 25, 60]); else if (o.t === 'columna') vibra(30); else if (o.t === 'escudo' && o.v) { mano = null; vibra(30); } }
+  if (F?.gu) { if (o.t === 'flecha') vibra([25, 25, 60]); else if (o.t === 'super' || o.t === 'orion') vibra([40, 30, 120]); else if (o.t === 'escudo' && o.v) { mano = null; vibra(30); } }
   else if (o.t === 'carga') { if (F?.at || (F?.td && !lista(F.to[o.p]))) return vibra(F.to?.[o.p] ? 60 : 0); mano = { p: o.p, t: performance.now() }; if (o.p >= 0) ultima = o.p; vibra(15); } else if (o.t === 'fuego') { if (!mano) return; mano = null; vibra(o.q > 1.05 ? [70, 30, 120] : 45); } else if (o.t === 'suelta') mano = null; else if (o.t === 'toca') { vibra(25); if (F) { F.mi = F.mi.filter(x => x[0] !== o.id); if (F.td) F.b = F.b.filter(x => x[0] !== o.id); } } else if (o.t === 'pon' || o.t === 'mejora') vibra([20, 40, 60]); else if (o.t === 'vira') { mano = null; vibra(40); } else if (o.t === 'escudo' && o.v) { mano = null; vibra(30); }
   red.manda(o);
 };
@@ -23,7 +23,7 @@ function recibe(m) {
   if (!F?.cab) cierra(); document.body.classList.toggle('cabina', !!F?.cab);
   if (F && F.fa !== 'lucha' && F.fa !== 'remate') mano = null; capa(); duelo(m.due);
 }
-const guerra = e => { const [v, s] = { orbital: [e.perfecto ? [30, 20, 170] : 80, 0], estalla: [[260, 60, 200], 'explodeBig'], alarma: [[90, 60, 90, 60, 90], 'klaxon'], lista: [[40, 40, 120], 'power'], toma: [e.b ? [90, 40, 90] : [30, 30, 90], e.b ? 'hit' : 'achievement'], cruje: [[60, 30, 220], 'explodeBig'], aterriza: [[300, 50, 120], 'explodeBig'], tajo: [35, 0], pinza: [[40, 40, 40, 40, 160], 'charged'], asalto: [[80, 60, 80, 60, 300], 'klaxon'], fin: [e.gana ? [100, 50, 100, 50, 400] : 500, 0] }[e.k] || []; if (v) vibra(v); if (s) suena(s, .45); if (['estalla', 'aterriza', 'cruje', 'fin'].includes(e.k)) golpe = 1; };
+const guerra = e => { const [v, s] = { orbital: [e.n > 2 ? [20, 20, 90] : 14, 0], estalla: [[260, 60, 200], 'explodeBig'], alarma: [[90, 60, 90, 60, 90], 'klaxon'], lista: [[40, 40, 120], 'power'], toma: [e.b ? [90, 40, 90] : [30, 30, 90], e.b ? 'hit' : 'achievement'], cruje: [[60, 30, 220], 'explodeBig'], aterriza: [[300, 50, 120], 'explodeBig'], tajo: [35, 0], asalto: [[80, 60, 80, 60, 300], 'klaxon'], fin: [e.gana ? [100, 50, 100, 50, 400] : 500, 0] }[e.k] || []; if (v) vibra(v); if (s) suena(s, .45); if (['estalla', 'aterriza', 'cruje', 'fin'].includes(e.k)) golpe = 1; };
 const BOCAS = [-260, -130, 0, 130, 260].map(v => [LINEA + 330, v]);
 
 /* ---------- menús: los mismos botones que en el PC ---------- */
@@ -42,7 +42,7 @@ $('#bPau').onclick = () => red.manda({ t: 'pausa' });
 
 /* ---------- mandos ---------- */
 const ahora = () => { // la foto llega 25 veces por segundo; entre una y otra, el reloj sigue aquí
-  if (!F) return null; const d = pausa ? 0 : Math.min(.4, (performance.now() - llego) / 1000), q = mano && (performance.now() - mano.t) / 1000; if (F.gu) return { ...F, c: q === null || q === undefined ? null : { u: mano.u, v: mano.v, s: mano.s, t: q } }; return { ...F, a: F.a && { ...F.a, r: Math.max(0, F.a.r - d) }, mi: F.mi.map(([i, k, u, v]) => [i, k, u + 250 * d, v]), c: q !== null && q !== undefined && (F.td ? lista(F.to[mano.p]) : F.fa === 'remate' || mano.p < 0 || F.p[mano.p] > 0) ? { p: mano.p, t: q } : null };
+  if (!F) return null; const d = pausa ? 0 : Math.min(.4, (performance.now() - llego) / 1000), q = mano && (performance.now() - mano.t) / 1000; if (F.gu) return F; return { ...F, a: F.a && { ...F.a, r: Math.max(0, F.a.r - d) }, mi: F.mi.map(([i, k, u, v]) => [i, k, u + 250 * d, v]), c: q !== null && q !== undefined && (F.td ? lista(F.to[mano.p]) : F.fa === 'remate' || mano.p < 0 || F.p[mano.p] > 0) ? { p: mano.p, t: q } : null };
 };
 const aqui = () => { const f = !pausa && !pan && toma && ahora(); return f && T ? { T, f } : null; }; maneja(C, aqui, manda); gestos(C, aqui, manda); const mira = apunta(C, aqui, manda); $('#bSal').onclick = () => manda({ t: 'fuera' }); barra($('#mandos'), o => aqui() && manda(o));
 const B = $('#bEsc'); B.onpointerdown = e => { B.setPointerCapture(e.pointerId); manda({ t: 'escudo', v: 1 }); }; B.onpointerup = B.onpointercancel = () => manda({ t: 'escudo', v: 0 }); B.oncontextmenu = e => e.preventDefault();
